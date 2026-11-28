@@ -71,6 +71,29 @@ test('food card: unedited footage where food and name stop working before the re
   assert.ok(c.examples.some((e) => /distance|away/i.test(e.label)), 'an example shows the distance response');
 });
 
+test('food card: cites the evidence base, names where the food-refusal sign comes from and its limits', () => {
+  const c = CARDS.find((x) => x.id === 'c-food');
+  assert.deepEqual(c.evidence, ['shnookal2025-exploring-trainer-insights-and-understanding-of-on-lead', 'avsab2021-position-statement-on-humane-dog-training']);
+  assert.ok(c.sources.includes(SRC.latEastBay) && c.sources.includes(SRC.shnookal2025) && c.sources.includes(SRC.avsabHumane));
+  // East Bay SPCA LAT handout (2024, p1): threshold signs include "hyper fixation, and no longer taking favorite foods";
+  // distance "is often the easiest variable to change". A shelter handout, not a measured finding.
+  assert.match(c.explain, /East Bay SPCA/);
+  assert.match(c.explain, /favou?rite food/i);
+  assert.match(c.explain, /fixat/i);
+  assert.match(c.explain, /easiest/i);
+  assert.match(c.explain, /handout, not a (study|trial|measured)/i);
+  // Shnookal 2025: ten trainers, controlled exposure described most often, application varied; practice, not results.
+  assert.match(c.explain, /ten trainers/i);
+  assert.match(c.explain, /not a trial|not measured results/i);
+  assert.match(c.explain, /eats|takes food/i, 'the way back is the distance where he eats again');
+  assert.match(c.explain, /write (it|that distance) down/i);
+  assert.match(c.explain, /vet/i, 'food refusal away from triggers too is a vet question');
+  assert.match(c.explain, /AVSAB/);
+  assert.match(c.explain, /reward-based/i);
+  assert.match(c.explain, /consultant/i);
+  assert.doesNotMatch(c.explain, /proven|always|guarantee|cure|stress score|stubborn|is (scared|afraid|anxious)/i);
+});
+
 test('stacking card: session footage of triggers adding up, then distance and recovery, citing evidence', () => {
   const c = CARDS.find((x) => x.id === 'c-stack');
   assert.ok(Array.isArray(c.examples) && c.examples.length >= 2, 'video examples');
