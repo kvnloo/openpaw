@@ -545,8 +545,9 @@ static inline int openpaw_push_batch(openpaw_state_t *s, const int16_t *xyz, uin
 // status: bit 2 = supported, bit 1 = detected. Parsed exactly like app/openpaw-ble.js
 // parseHeartRate. A default-MTU notification holds at most 9 RR intervals; extra ones
 // are dropped. Each closed epoch gets the rounded mean bpm of that epoch's notifications
-// (openpaw_hr_take), never a value carried over from an earlier epoch. The 20-byte record
-// has no room for RR intervals; they stay with the phone path for now.
+// (openpaw_hr_take), never a value carried over from an earlier epoch. The epoch record
+// has no room for RR intervals; they get their own record (openpaw_rr_feed, version 3,
+// below the time anchor). The sketch does not write those yet.
 #define OPENPAW_HRM_MAX_RR 9
 
 typedef struct {
@@ -757,6 +758,90 @@ static inline int openpaw_decode_anchor(const uint8_t b[OPENPAW_RECORD_SIZE], op
   a->unix_s = openpaw__le32get(b + 10);
   a->boot_seq = openpaw__le32get(b + 14);
   return 1;
+}
+
+// ---- RR intervals from the chest strap (20 bytes, version byte 3). The epoch record has
+// no room for beat-to-beat intervals, so they get their own record in the same log, 7 beats
+// each. seq is the epoch that was open when the record's first beat arrived, so RR records
+// sort with that epoch the way anchors do (and the log's seq search reads them unchanged).
+// Wire: [0]=3 [1]=n (1..7) | 0x80 when the series broke before its first beat (first beats,
+//       contact lost, a 0 interval, link drop or forget) [2..6) seq [6..20) n x uint16 RR
+//       in 1/1024 s, unused slots 0. Must match app decodeRecord().
+// Storage: at 100 bpm a linked strap adds ~14 records a minute to the 12 epoch records.
+#define OPENPAW_RR_VERSION 3
+#define OPENPAW_RR_PER_RECORD 7
+#define OPENPAW_RR_BREAK 0x80
+// Records one openpaw_rr_feed call can close: 6 waiting beats plus a 9-interval
+// notification laid out beat, beat, 0, beat, 0, beat, 0, beat, 0 closes 5.
+#define OPENPAW_RR_MAX_OUT 5
+
+typedef struct {
+  uint32_t seq;
+  uint8_t n, brk;
+  uint16_t rr_1024[OPENPAW_RR_PER_RECORD];
+} openpaw_rr_rec_t;
+
+static inline void openpaw_encode_rr(const openpaw_rr_rec_t *r, uint8_t b[OPENPAW_RECORD_SIZE]) {
+  memset(b, 0, OPENPAW_RECORD_SIZE);
+  b[0] = OPENPAW_RR_VERSION;
+  b[1] = (uint8_t)(r->n | (r->brk ? OPENPAW_RR_BREAK : 0));
+  openpaw__le32put(b + 2, r->seq);
+  for (uint8_t i = 0; i < r->n && i < OPENPAW_RR_PER_RECORD; i++) {
+    b[6 + 2 * i] = (uint8_t)r->rr_1024[i];
+    b[7 + 2 * i] = (uint8_t)(r->rr_1024[i] >> 8);
+  }
+}
+
+// 1 and fills *r if b is a well-formed RR record (1..7 beats), else 0.
+static inline int openpaw_decode_rr(const uint8_t b[OPENPAW_RECORD_SIZE], openpaw_rr_rec_t *r) {
+  const uint8_t n = b[1] & 0x7F;
+  if (b[0] != OPENPAW_RR_VERSION || n == 0 || n > OPENPAW_RR_PER_RECORD) return 0;
+  memset(r, 0, sizeof(*r));
+  r->seq = openpaw__le32get(b + 2);
+  r->n = n;
+  r->brk = (b[1] & OPENPAW_RR_BREAK) ? 1 : 0;
+  for (uint8_t i = 0; i < n; i++) r->rr_1024[i] = (uint16_t)(b[6 + 2 * i] | (b[7 + 2 * i] << 8));
+  return 1;
+}
+
+typedef struct {
+  openpaw_rr_rec_t cur;  // the record being filled; brk = 1 until its first beat continues a series
+} openpaw_rr_t;
+
+static inline void openpaw_rr_init(openpaw_rr_t *a) {
+  memset(a, 0, sizeof(*a));
+  a->cur.brk = 1;
+}
+
+// Closes the partial record, if any, into out (1 written, 0 none); the next one starts a
+// new series. Call when the strap link drops or is forgotten.
+static inline int openpaw_rr_break(openpaw_rr_t *a, uint8_t out[OPENPAW_RECORD_SIZE]) {
+  const int k = a->cur.n ? (openpaw_encode_rr(&a->cur, out), 1) : 0;
+  openpaw_rr_init(a);
+  return k;
+}
+
+// Adds one notification's intervals; seq = the epoch open now. Writes every record this
+// closes into out and returns how many (0..OPENPAW_RR_MAX_OUT). Contact lost drops the
+// notification and breaks the series; a 0 interval is not a beat and breaks it too.
+static inline int openpaw_rr_feed(openpaw_rr_t *a, const openpaw_hrm_t *m, uint32_t seq,
+                                  uint8_t out[OPENPAW_RR_MAX_OUT][OPENPAW_RECORD_SIZE]) {
+  int k = 0;
+  if (m->contact == 0) return openpaw_rr_break(a, out[0]);
+  for (uint8_t i = 0; i < m->n_rr && i < OPENPAW_HRM_MAX_RR; i++) {
+    if (m->rr_1024[i] == 0) {
+      if (a->cur.n) k += openpaw_rr_break(a, out[k]);
+      else a->cur.brk = 1;
+      continue;
+    }
+    if (a->cur.n == 0) a->cur.seq = seq;
+    a->cur.rr_1024[a->cur.n++] = m->rr_1024[i];
+    if (a->cur.n == OPENPAW_RR_PER_RECORD) {
+      openpaw_encode_rr(&a->cur, out[k++]);
+      memset(&a->cur, 0, sizeof(a->cur));  // brk 0: the next record continues this series
+    }
+  }
+  return k;
 }
 
 // ---- Record ring buffer (RAM). Flash persistence wraps the same interface. ----
