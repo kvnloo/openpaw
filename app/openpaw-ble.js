@@ -30,9 +30,13 @@ export function hexToBytes(hex) {
 }
 
 export const ANCHOR_VERSION = 2;
+export const RR_VERSION = 3;
+export const RR_PER_RECORD = 7;
 
 // One 20-byte record -> object, or null for the end-of-dump marker (version 0xFF).
 // Version 2 is a time anchor (openpaw_anchor_t): {anchor: true, seq, uptime_s, unix_s, boot_seq}.
+// Version 3 holds up to 7 chest-strap RR intervals (openpaw_rr_rec_t): {rr: true, seq, brk,
+// rr_1024, rr_ms}; seq = the epoch open at its first beat, brk = the series broke before it.
 export function decodeRecord(bytes, offset = 0) {
   const v = view(bytes);
   const version = v.getUint8(offset);
@@ -45,6 +49,20 @@ export function decodeRecord(bytes, offset = 0) {
       uptime_s: v.getUint32(offset + 6, true),
       unix_s: v.getUint32(offset + 10, true),
       boot_seq: v.getUint32(offset + 14, true),
+    };
+  }
+  if (version === RR_VERSION) {
+    const b1 = v.getUint8(offset + 1);
+    const n = b1 & 0x7f;
+    if (n === 0 || n > RR_PER_RECORD) throw new Error(`rr record with ${n} beats (1-${RR_PER_RECORD} allowed)`);
+    const rr_1024 = Array.from({ length: n }, (_, i) => v.getUint16(offset + 6 + 2 * i, true));
+    return {
+      rr: true,
+      version,
+      seq: v.getUint32(offset + 2, true),
+      brk: Boolean(b1 & 0x80),
+      rr_1024,
+      rr_ms: rr_1024.map((x) => Math.round((x * 1000) / 1024)),
     };
   }
   if (version !== 1) throw new Error(`unsupported record version ${version}`);
@@ -71,19 +89,20 @@ export function decodeRecord(bytes, offset = 0) {
   };
 }
 
-// A log notification carries N whole records. Returns {records, anchors, done}.
+// A log notification carries N whole records. Returns {records, anchors, rr, done}.
 export function decodeChunk(bytes) {
   const v = view(bytes);
   if (v.byteLength % RECORD_SIZE !== 0) throw new Error(`chunk length ${v.byteLength} is not a multiple of ${RECORD_SIZE}`);
   const records = [];
   const anchors = [];
+  const rr = [];
   let done = false;
   for (let o = 0; o < v.byteLength; o += RECORD_SIZE) {
     const r = decodeRecord(v, o);
     if (r === null) { done = true; break; }
-    (r.anchor ? anchors : records).push(r);
+    (r.anchor ? anchors : r.rr ? rr : records).push(r);
   }
-  return { records, anchors, done };
+  return { records, anchors, rr, done };
 }
 
 export function decodeStatus(bytes) {

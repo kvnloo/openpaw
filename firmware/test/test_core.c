@@ -172,6 +172,81 @@ int main(int argc, char **argv) {
             an2.unix_s == an.unix_s && an2.boot_seq == an.boot_seq, "anchor round trip");
   CHECK(openpaw_decode_anchor(buf, &an2) == 0, "an epoch record is not an anchor");
 
+  // RR intervals from the chest strap: their own 20-byte record (version 3), 7 beats each,
+  // seq = the epoch open when its first beat arrived (sorts with that epoch, like an anchor).
+  // Wire: [0]=3 [1]=n | 0x80 if the series broke before its first beat [2..6) seq
+  //       [6..20) n x uint16 RR in 1/1024 s, unused slots 0.
+  openpaw_rr_rec_t rq = {0x00012345u, 3, 1, {840, 852, 0x0401, 0, 0, 0, 0}};
+  uint8_t rrb[OPENPAW_RECORD_SIZE];
+  openpaw_encode_rr(&rq, rrb);
+  const uint8_t want_rrb[OPENPAW_RECORD_SIZE] = {0x03, 0x83, 0x45, 0x23, 0x01, 0x00, 0x48, 0x03, 0x54, 0x03,
+                                                0x01, 0x04, 0, 0, 0, 0, 0, 0, 0, 0};
+  CHECK(memcmp(rrb, want_rrb, sizeof rrb) == 0, "rr wire bytes");
+  CHECK(OPENPAW_RR_VERSION == 3 && OPENPAW_RR_PER_RECORD == 7, "rr record: version 3, 7 beats");
+  openpaw_rr_rec_t rq2; memset(&rq2, 0, sizeof rq2);
+  CHECK(openpaw_decode_rr(rrb, &rq2) == 1 && rq2.seq == rq.seq && rq2.n == 3 && rq2.brk == 1 && rq2.rr_1024[0] == 840 &&
+            rq2.rr_1024[2] == 0x0401, "rr round trip");
+  CHECK(openpaw_decode_rr(buf, &rq2) == 0 && openpaw_decode_rr(ab, &rq2) == 0, "epoch and anchor records are not rr");
+  { openpaw_record_t asep; openpaw_decode(rrb, &asep);
+    CHECK(asep.seq == rq.seq, "rr seq sits where the log's seq search reads it (%u)", asep.seq); }
+  rrb[1] = 0x08;
+  CHECK(openpaw_decode_rr(rrb, &rq2) == 0, "rr count over 7 is refused");
+  {
+    // accumulator: beats from 0x2A37 notifications fill 7-beat records
+    openpaw_rr_t acc; openpaw_rr_init(&acc);
+    uint8_t ro[OPENPAW_RR_MAX_OUT][OPENPAW_RECORD_SIZE];
+    openpaw_hrm_t hm; memset(&hm, 0, sizeof hm); hm.bpm = 70; hm.contact = 1; hm.n_rr = 9;
+    for (int i = 0; i < 9; i++) hm.rr_1024[i] = (uint16_t)(870 + i);
+    int k = openpaw_rr_feed(&acc, &hm, 100, ro);
+    CHECK(k == 1 && openpaw_decode_rr(ro[0], &rq2) && rq2.n == 7 && rq2.brk == 1 && rq2.seq == 100 &&
+              rq2.rr_1024[0] == 870 && rq2.rr_1024[6] == 876, "9 beats: one full record (the first beats ever: break set), k=%d", k);
+    CHECK(acc.cur.n == 2, "2 beats wait for the next record (%u)", acc.cur.n);
+    hm.n_rr = 5;
+    for (int i = 0; i < 5; i++) hm.rr_1024[i] = (uint16_t)(900 + i);
+    k = openpaw_rr_feed(&acc, &hm, 101, ro);
+    CHECK(k == 1 && openpaw_decode_rr(ro[0], &rq2) && rq2.n == 7 && rq2.brk == 0 && rq2.seq == 100 &&
+              rq2.rr_1024[0] == 877 && rq2.rr_1024[2] == 900 && rq2.rr_1024[6] == 904,
+          "continued series: no break, seq of the epoch holding its first beat");
+    CHECK(acc.cur.n == 0, "nothing left over");
+    hm.n_rr = 3;
+    for (int i = 0; i < 3; i++) hm.rr_1024[i] = (uint16_t)(910 + i);
+    CHECK(openpaw_rr_feed(&acc, &hm, 102, ro) == 0 && acc.cur.n == 3, "3 beats wait");
+    hm.contact = 0;
+    k = openpaw_rr_feed(&acc, &hm, 103, ro);
+    CHECK(k == 1 && openpaw_decode_rr(ro[0], &rq2) && rq2.n == 3 && rq2.brk == 0 && rq2.seq == 102 && acc.cur.n == 0,
+          "contact lost: the partial record is written, its beats dropped (k=%d)", k);
+    hm.contact = -1;  // a strap that does not report contact
+    hm.n_rr = 2; hm.rr_1024[0] = 920; hm.rr_1024[1] = 921;
+    CHECK(openpaw_rr_feed(&acc, &hm, 104, ro) == 0 && acc.cur.n == 2 && acc.cur.brk == 1 && acc.cur.seq == 104,
+          "after contact loss the next record starts with break set");
+    CHECK(openpaw_rr_break(&acc, ro[0]) == 1 && openpaw_decode_rr(ro[0], &rq2) && rq2.n == 2 && rq2.brk == 1 &&
+              openpaw_rr_break(&acc, ro[0]) == 0,
+          "link drop / forget writes the partial record once");
+    hm.n_rr = 3; hm.rr_1024[0] = 930; hm.rr_1024[1] = 0; hm.rr_1024[2] = 932;
+    CHECK(openpaw_rr_feed(&acc, &hm, 105, ro) == 1 && openpaw_decode_rr(ro[0], &rq2) && rq2.n == 1 && rq2.brk == 1 &&
+              acc.cur.n == 1 && acc.cur.brk == 1 && acc.cur.rr_1024[0] == 932,
+          "a 0 RR is not a beat: it breaks the series");
+    openpaw_rr_init(&acc);
+    hm.contact = 1; hm.n_rr = 9;
+    for (int i = 0; i < 9; i++) hm.rr_1024[i] = (uint16_t)(400 + i);
+    openpaw_rr_feed(&acc, &hm, 1, ro);  // 7 out, 2 pending
+    hm.n_rr = 9;
+    k = openpaw_rr_feed(&acc, &hm, 2, ro);
+    CHECK(k == 1 && acc.cur.n == 4, "2 + 9 beats: one record, 4 pending (k=%d n=%u)", k, acc.cur.n);
+    hm.n_rr = 9;
+    k = openpaw_rr_feed(&acc, &hm, 3, ro);
+    CHECK(k == 1 && acc.cur.n == 6, "4 + 9: one record, 6 pending");
+    k = openpaw_rr_feed(&acc, &hm, 4, ro);
+    CHECK(k == 2 && acc.cur.n == 1, "6 + 9: two records in one call, 1 pending (k=%d)", k);
+    openpaw_rr_init(&acc);
+    for (int i = 0; i < 6; i++) { hm.n_rr = 1; hm.rr_1024[0] = 500; openpaw_rr_feed(&acc, &hm, 9, ro); }
+    hm.n_rr = 9;
+    for (int i = 0; i < 9; i++) hm.rr_1024[i] = (uint16_t)(i > 0 && i % 2 == 0 ? 0 : 600);
+    k = openpaw_rr_feed(&acc, &hm, 10, ro);
+    CHECK(k == OPENPAW_RR_MAX_OUT && acc.cur.n == 0,
+          "worst case (6 pending, then beat, beat, 0, beat, 0 ...) fits the out array (k=%d)", k);
+  }
+
   // 12. still mode: after 5 min of still epochs with no phone connected the collar
   // samples at 10 Hz instead of 50 (fewer CPU wake-ups, IMU in its 12.5 Hz low-power
   // mode); records say so with the LOWRATE flag; any non-still epoch goes back to 50 Hz.
@@ -646,8 +721,14 @@ int main(int argc, char **argv) {
     }
     fprintf(f, "  {\"name\":\"anchor\",\"hex\":\"");
     for (int j = 0; j < OPENPAW_RECORD_SIZE; j++) fprintf(f, "%02x", ab[j]);
-    fprintf(f, "\",\"version\":%u,\"seq\":%u,\"uptime_s\":%u,\"unix_s\":%u,\"boot_seq\":%u}\n", OPENPAW_ANCHOR_VERSION,
+    fprintf(f, "\",\"version\":%u,\"seq\":%u,\"uptime_s\":%u,\"unix_s\":%u,\"boot_seq\":%u},\n", OPENPAW_ANCHOR_VERSION,
             an.seq, an.uptime_s, an.unix_s, an.boot_seq);
+    openpaw_encode_rr(&rq, rrb);
+    fprintf(f, "  {\"name\":\"rr\",\"hex\":\"");
+    for (int j = 0; j < OPENPAW_RECORD_SIZE; j++) fprintf(f, "%02x", rrb[j]);
+    fprintf(f, "\",\"version\":%u,\"seq\":%u,\"brk\":%s,\"rr_1024\":[", OPENPAW_RR_VERSION, rq.seq, rq.brk ? "true" : "false");
+    for (int j = 0; j < rq.n; j++) fprintf(f, "%s%u", j ? "," : "", rq.rr_1024[j]);
+    fprintf(f, "]}\n");
     fprintf(f, "]\n");
     fclose(f);
   }
