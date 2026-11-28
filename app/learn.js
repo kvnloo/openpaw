@@ -5,7 +5,7 @@
 import { getMeta, setMeta, putEvents, allEvents, liveEvents, ownerEvent, dogId, download } from './store.js';
 import { LESSONS, CARDS, SOURCE_NAMES, DISCLAIMER, askFor } from './learn-content.js';
 import { choiceOrder } from './choice-order.js';
-import { lessonFoot } from './lesson-card.js';
+import { lessonFoot, nextLessonId } from './lesson-card.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -301,6 +301,8 @@ function route() {
 function renderLessons() {
   const v = $('#v-learn');
   const done = LESSONS.filter((l) => readLessons[l.id]).length;
+  const nextId = nextLessonId(LESSONS, readLessons);
+  const nextKind = done ? 'next' : 'start';
   v.innerHTML = `
     <header class="vh"><p class="eyebrow">Learn \u00b7 ${LESSONS.length} short lessons</p>
       <h1>What is your dog telling you?</h1>
@@ -309,11 +311,12 @@ function renderLessons() {
     <ol class="lessons">${LESSONS.map((l, i) => {
       const f = l.figs.find((x) => x.art);
       const thumb = f ? drawDog({ ...f.art, marks: [] }, { title: f.caption }).svg : diagram(l.figs[0].diagram === 'stack' ? 'stack' : 'stack-mini');
-      return `<li><a class="lcard" href="#learn/${l.id}" data-lesson="${l.id}">
+      const isNext = l.id === nextId;
+      return `<li><a class="lcard${isNext ? ' next' : ''}" href="#learn/${l.id}" data-lesson="${l.id}">
         <span class="br tl"></span><span class="br br-"></span>
         <div class="thumb">${l.figs[0].diagram === 'ladder' ? ladderThumb() : thumb}</div>
         <div class="body"><p class="k">${String(i + 1).padStart(2, '0')} \u00b7 ${esc(l.tag)}${readLessons[l.id] ? ' \u00b7 read' : ''}</p>
-        <h3>${esc(l.title)}</h3><p class="small muted">${esc(l.summary)}</p>${lessonFoot(l, readLessons[l.id])}</div></a></li>`;
+        <h3>${esc(l.title)}</h3><p class="small muted">${esc(l.summary)}</p>${lessonFoot(l, readLessons[l.id], isNext ? nextKind : null)}</div></a></li>`;
     }).join('')}</ol>
     <p class="disclaimer small">${esc(DISCLAIMER)}</p>`;
 }
