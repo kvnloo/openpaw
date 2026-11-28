@@ -20,7 +20,7 @@ test('lessonFoot counts sources and carries an aria-hidden read cue', () => {
 });
 
 test('lesson list renders the foot inside each card, pinned to the bottom edge', () => {
-  assert.match(read('learn.js'), /lessonFoot\(l, readLessons\[l\.id\]\)/);
+  assert.match(read('learn.js'), /lessonFoot\(l, readLessons\[l\.id\][,)]/);
   const css = read('learn.html');
   assert.match(css, /\.lcard > \.body\s*\{[^}]*display:\s*flex[^}]*flex-direction:\s*column/);
   assert.match(css, /\.lcard\s*\{[^}]*align-items:\s*stretch/);
