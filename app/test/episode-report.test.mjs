@@ -116,3 +116,27 @@ test('field page has a print button and a print-only report block', () => {
   assert.match(js, /reportHtml/);
   assert.match(js, /window\.print\(\)/);
 });
+
+// BACKLOG \"Won't walk on\" LEFT: Field's Vet lens shows the refusal row; the printed page must match it.
+test('report Vet section carries the Won\u2019t walk on row, same 7 days and words as Field', () => {
+  const refuse = (ts, place, id) => ({ event_id: id, timestamp: ts, payload: { metric: 'behavior.walk_refusal', value: 'refused', place } });
+  const refusals = [
+    refuse('2026-11-21T10:00:00.000Z', '<b>gate</b>', 'w1'),
+    refuse('2026-11-21T18:00:00.000Z', null, 'w2'),
+    refuse('2026-11-01T10:00:00.000Z', 'old bridge', 'w3'),
+  ];
+  const withRows = reportHtml(eps, { ...opts, refusals: [...walk, ...refusals] });
+  const vet = withRows.slice(withRows.indexOf('Vet view'), withRows.indexOf('Episodes, 7 days</h2>'));
+  const [, want] = vetRows(eps, [...walk, ...refusals]).find(([k]) => k === 'Won\u2019t walk on');
+  assert.equal(want, '2 marked: <b>gate</b> ×1, no place noted ×1');
+  assert.match(vet, new RegExp(`<dt>Won\u2019t walk on</dt><dd>${esc(want)}</dd>`));
+  assert.doesNotMatch(withRows, /<b>gate/);
+  assert.doesNotMatch(withRows, /old bridge/);
+  // no refusal events given -> no row (unchanged page)
+  assert.doesNotMatch(html, /walk on/);
+});
+
+test('field print button passes the stored events so the report gets the refusal row', () => {
+  const js = readFileSync(new URL('../field.js', import.meta.url), 'utf8');
+  assert.match(js, /reportHtml\([^;]*refusals:\s*events/);
+});
