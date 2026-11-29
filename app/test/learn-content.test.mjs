@@ -71,6 +71,41 @@ test('food card: unedited footage where food and name stop working before the re
   assert.ok(c.examples.some((e) => /distance|away/i.test(e.label)), 'an example shows the distance response');
 });
 
+test('growl card: cites the evidence base, places the growl on the ladder and checks for pain', () => {
+  const c = CARDS.find((x) => x.id === 'c-growl');
+  assert.deepEqual(c.evidence, ['avsab2021-position-statement-on-humane-dog-training', 'vieiradecastro2020-does-training-method-matter-evidence-for-the-negative', 'amat2024-the-relationship-between-aggression-and-physical-disease-in']);
+  for (const s of [SRC.avsabHumane, SRC.bsavaLadder, SRC.coopCarePPG, SRC.vieiradecastro2020, SRC.amat2024]) assert.ok(c.sources.includes(s), s);
+  // BSAVA ladder handout (Shepherd 2009): growling sits just below snapping and biting;
+  // "Pain frequently converts a 'flight' response to 'fight'".
+  assert.match(c.explain, /ladder/i);
+  assert.match(c.explain, /snap/i);
+  assert.match(c.explain, /pain/i);
+  // AVSAB 2021: aversive methods linked with later aggression in surveys, which "cannot differentiate
+  // between causation and correlation". Say the limit; do not state "teaches her to skip warnings" as fact.
+  assert.match(c.explain, /AVSAB/);
+  assert.match(c.explain, /survey/i);
+  assert.match(c.explain, /cause/i);
+  assert.doesNotMatch(c.explain, /can teach a dog to skip warnings\./);
+  // Vieira de Castro 2020: 92 dogs, aversive schools, more stress behaviours + cortisol; not randomised.
+  assert.match(c.explain, /92 dogs/);
+  assert.match(c.explain, /not (randomi[sz]ed|a trial)/i);
+  assert.match(c.explain, /vet/i);
+  assert.match(c.explain, /new/i, 'a new growl at the paws is the vet trigger');
+  assert.match(c.explain, /cooperative care/i);
+  assert.doesNotMatch(c.explain, /proven|always|guarantee|cure|stress score|dominan|is (scared|afraid|anxious|in pain)/i);
+});
+
+test('growl card: footage of the step below a growl in paw handling, and letting go', () => {
+  const c = CARDS.find((x) => x.id === 'c-growl');
+  assert.ok(Array.isArray(c.examples) && c.examples.length >= 2, 'video examples');
+  // Kira Moyer, "4 feeding strategies for counter conditioning to paw handling" (2018): 5:14 he pulls the paw away,
+  // she lets go and the food goes away with it; 5:31-5:50 she says holding on could lead to air snapping, growling or biting.
+  for (const e of c.examples) assert.match(e.url, /^https:\/\/www\.youtube\.com\/watch\?v=l_Bwn17dMZc&t=\d+s$/, e.url);
+  assert.ok(c.examples.some((e) => /pulls? (his|the) paw (away|back)/i.test(e.label) && /lets go/i.test(e.label)), 'withdrawal, then letting go');
+  assert.ok(c.examples.some((e) => /growl/i.test(e.label) && /snap/i.test(e.label)), 'the trainer names the next rungs');
+  assert.ok(c.examples.every((e) => /\d:\d\d/.test(e.label)), 'each label carries its timestamp');
+});
+
 test('food card: cites the evidence base, names where the food-refusal sign comes from and its limits', () => {
   const c = CARDS.find((x) => x.id === 'c-food');
   assert.deepEqual(c.evidence, ['shnookal2025-exploring-trainer-insights-and-understanding-of-on-lead', 'avsab2021-position-statement-on-humane-dog-training']);
