@@ -281,6 +281,7 @@
             <button id="btnStrapPair" class="btn" disabled>Pair strap to collar</button>
             <button id="btnStrapForget" class="btn" disabled>Forget strap</button>
           </div>
+          <p class="note" id="fwNotice" role="status" hidden></p>
           <p class="note" id="strapState" aria-live="polite">Optional: the collar can log a heart-rate chest strap (e.g. a Polar H10) itself, so the phone can stay home. Needs firmware 0.5.0 or later.</p>
           <p class="note">Everything stays in this browser until you export it. The export is the open OpenPaw v0.1 format: every derived number points back to its raw record.</p>
           <details><summary>Connection log</summary><div id="log" class="log"></div></details>
@@ -296,7 +297,7 @@
 import { UUIDS, decodeRecord, decodeChunk, decodeStatus, encodeDumpFrom, CMD_FIND_ME, parseHeartRate,
          CMD_STRAP_PAIR, CMD_STRAP_FORGET, collarHr, strapStatus,
          recordToEvents, heartRateToEvents, makeClock, toJsonl, decodeDisString, deviceLabel, syncFrom,
-         encodeSetTime, PROTO_TIME_ANCHOR, dateBacklog, advanceCursor, rememberAnchors, rrToEvents } from './openpaw-ble.js';
+         encodeSetTime, PROTO_TIME_ANCHOR, dateBacklog, advanceCursor, rememberAnchors, rrToEvents, firmwareNotice } from './openpaw-ble.js';
 
 const $ = (id) => document.getElementById(id);
 const logEl = $('log');
@@ -435,6 +436,20 @@ async function finishAnchoredSync(p) {
   return dated.length;
 }
 
+// Older firmware than the newest release: say so and link the release (text only, no innerHTML).
+function showFwNotice(n) {
+  const p = $('fwNotice');
+  p.hidden = !n;
+  if (!n) { p.textContent = ''; return; }
+  const a = document.createElement('a');
+  a.href = n.href; a.textContent = 'Open the release page'; a.rel = 'noopener'; a.target = '_blank';
+  // the file name stays on one line (it would otherwise break at a hyphen)
+  const [pre, post] = n.file ? n.text.split(n.file) : [n.text, ''];
+  const name = document.createElement('span');
+  name.className = 'fwfile'; name.style.whiteSpace = 'nowrap'; name.textContent = n.file || '';
+  p.replaceChildren(pre, ...(n.file ? [name, post] : []), ' ', a);
+}
+
 $('btnConnect').onclick = async () => {
   try {
     const device = await navigator.bluetooth.requestDevice({ filters: [{ services: [UUIDS.service] }], optionalServices: ['battery_service', 'device_information'] });
@@ -491,6 +506,7 @@ $('btnConnect').onclick = async () => {
     $('state').textContent = `Connected to ${collar.name} (${st.stored} epochs stored, epoch ${st.epoch_s} s).`;
     document.body.classList.add('is-live');
     $('device').textContent = collar.label; $('deviceRow').hidden = false;
+    showFwNotice(firmwareNotice(info.firmware, st.board));
     $('btnSync').disabled = false; $('btnFind').disabled = false; $('btnStrapPair').disabled = false; $('btnStrapForget').disabled = false;
     log(`connected ${collar.name} board=${st.board} model=${info.model} fw=${info.firmware} next_seq=${st.next_seq} uptime=${st.uptime_s}s`);
     $('btnSync').click();  // pull anything recorded while we were away
