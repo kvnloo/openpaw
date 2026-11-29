@@ -7,11 +7,12 @@
 //  - minimum data before anything is claimed; findings carry the evidence days.
 // SPDX-License-Identifier: GPL-3.0-only
 
-export const ENGINE_VERSION = 'openpaw-patterns/0.3';
+export const ENGINE_VERSION = 'openpaw-patterns/0.4';
 // Benjamini-Hochberg cut, and the permutation count Track runs it with. They go together: with 499
-// permutations the smallest p is 0.002, which caps how low any q can get; 1999 lifts that floor so a
-// 0.07 cut keeps the real findings (measured on simulated histories, factory climb r26).
-export const DEFAULT_MAX_Q = 0.07;
+// permutations the smallest p is 0.002, which caps how low any q can get; 1999 lifts that floor (factory
+// climb r26). Since 0.4 the cut is applied in one family per target (separate-class FDR, Efron 2008), so
+// real patterns for one target don't loosen the cut for another; that allows 0.05 (factory climb r92).
+export const DEFAULT_MAX_Q = 0.05;
 export const APP_PERMS = 1999;
 
 // Default trackers. Owners can add any others ("whatever I wanna track").
@@ -232,8 +233,13 @@ export function findPatterns(events, opts = {}) {
     }
   }
   tests.forEach((t, k) => { t.p = permutationP(t.xs, t.ys, t.rho, { perms, seed: 101 + k }); });
-  let qs = benjaminiHochberg(tests.map((t) => t.p));
-  tests.forEach((t, k) => { t.q = qs[k]; });
+  // One BH family per target: each target is its own question.
+  const setQ = () => {
+    const fams = new Map();
+    for (const t of tests) { if (!fams.has(t.tk)) fams.set(t.tk, []); fams.get(t.tk).push(t); }
+    for (const fam of fams.values()) { const q = benjaminiHochberg(fam.map((t) => t.p)); fam.forEach((t, j) => { t.q = q[j]; }); }
+  };
+  setQ();
   // A strong factor can hide a weaker one (lots of play on a day swamps last night's sleep). Per target,
   // hold the strongest factor that already passes fixed and re-test the others on the target's rank
   // residual. Only factors already visible unadjusted (p <= .05, same direction) are re-tested, so a
@@ -261,8 +267,7 @@ export function findPatterns(events, opts = {}) {
       const p = permutationP(xs, e, rho, { perms, seed: 101 + k, yRanked: true });
       Object.assign(t, { xs, ys, used, rho, p, adjustedFor: { factor: c.fk, lag: c.lag } });
     });
-    qs = benjaminiHochberg(tests.map((t) => t.p));
-    tests.forEach((t, k) => { t.q = qs[k]; });
+    setQ();
   }
   // keep the stronger lag per (target, factor) pair
   const best = new Map();

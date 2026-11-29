@@ -85,14 +85,14 @@ test('the method note and engine version describe the adjustment', async () => {
   const src = await readFile(new URL('../track.js', import.meta.url), 'utf8');
   const method = src.split('\n').find((l) => l.includes("$('#method')"));
   assert.match(method, /strongest/i, 'method note says weaker factors are re-checked after the strongest one');
-  assert.equal(ENGINE_VERSION, 'openpaw-patterns/0.3');
+  assert.equal(ENGINE_VERSION, 'openpaw-patterns/0.4');
 });
 
-test('enough permutations for the q cut: 1999 permutations, q < 0.07, and Track uses both', async () => {
+test('enough permutations for the q cut: 1999 permutations, q < 0.05, and Track uses both', async () => {
   // With 499 permutations the smallest p is 0.002, so even a strong true effect can't reach a q much
   // below 0.002 x tests / findings; a stricter cut then drops real findings. 1999 lifts that floor.
   assert.equal(APP_PERMS, 1999);
-  assert.equal(DEFAULT_MAX_Q, 0.07);
+  assert.equal(DEFAULT_MAX_Q, 0.05);
   const { readFile } = await import('node:fs/promises');
   const src = await readFile(new URL('../track.js', import.meta.url), 'utf8');
   assert.match(src, /findPatterns\(src, \{[^}]*perms: APP_PERMS/, 'Track runs the engine at APP_PERMS');
