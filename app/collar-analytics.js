@@ -89,18 +89,75 @@ const quantile = (xs, q) => { if (!xs.length) return null; const s = xs.slice().
 // (the page re-runs this over a week of epochs on each live record). Non-finite values keep the
 // copy-and-sort path, whose comparator order for them the typed sort would not reproduce.
 const quantileSorted = (s, n, q) => { const i = (n - 1) * q, lo = Math.floor(i); return s[lo] + (s[Math.min(n - 1, lo + 1)] - s[lo]) * (i - lo); };
+// Partial order instead of a full sort: after select(a, k, lo, hi), a[k] holds the value a sorted
+// a[lo..hi] would hold there, with nothing larger before it and nothing smaller after it
+// (Hoare partition, median-of-three pivot, insertion sort for short ranges).
+function select(a, k, lo, hi) {
+  while (hi - lo > 16) {
+    const mid = (lo + hi) >> 1;
+    let t;
+    if (a[mid] < a[lo]) { t = a[mid]; a[mid] = a[lo]; a[lo] = t; }
+    if (a[hi] < a[lo]) { t = a[hi]; a[hi] = a[lo]; a[lo] = t; }
+    if (a[hi] < a[mid]) { t = a[hi]; a[hi] = a[mid]; a[mid] = t; }
+    const p = a[mid];
+    let i = lo, j = hi;
+    while (i <= j) {
+      while (a[i] < p) i++;
+      while (a[j] > p) j--;
+      if (i <= j) { t = a[i]; a[i] = a[j]; a[j] = t; i++; j--; }
+    }
+    if (k <= j) hi = j; else if (k >= i) lo = i; else return a[k];
+  }
+  for (let i = lo + 1; i <= hi; i++) { const v = a[i]; let j = i - 1; while (j >= lo && a[j] > v) { a[j + 1] = a[j]; j--; } a[j + 1] = v; }
+  return a[k];
+}
+const minOf = (a, lo, hi) => { let m = a[lo]; for (let i = lo + 1; i <= hi; i++) if (a[i] < m) m = a[i]; return m; };
+const lerp = (lo, hi, f) => lo + (hi - lo) * f;
 export function baseline(epochs, { now = Date.now(), days = 7 } = {}) {
-  const xs = epochs.filter((e) => e.t > now - days * 864e5).map((e) => e.vedba);
-  if (xs.length < 60) return null;
-  if (!xs.every(Number.isFinite)) {
+  const cut = now - days * 864e5;
+  const buf = new Float64Array(epochs.length);
+  let n = 0, finite = true, negZero = false;
+  for (let i = 0; i < epochs.length; i++) {
+    const e = epochs[i];
+    if (!(e.t > cut)) continue;
+    const v = e.vedba;
+    if (!Number.isFinite(v)) { finite = false; break; }
+    if (v === 0 && 1 / v < 0) negZero = true;
+    buf[n++] = v;
+  }
+  if (!finite) {
+    const xs = epochs.filter((e) => e.t > cut).map((e) => e.vedba);
+    if (xs.length < 60) return null;
     const q30 = quantile(xs, 0.3);
     return { resting: quantile(xs.filter((v) => v <= q30), 0.5), active: quantile(xs, 0.95), n: xs.length };
   }
-  const s = Float64Array.from(xs).sort(), n = s.length;
-  const q30 = quantileSorted(s, n, 0.3);
-  let k = Math.floor((n - 1) * 0.3) + 1;
-  while (k < n && s[k] <= q30) k++;
-  return { resting: quantileSorted(s, k, 0.5), active: quantileSorted(s, n, 0.95), n };
+  if (n < 60) return null;
+  const a = buf.subarray(0, n);
+  if (negZero) { // the typed sort orders -0 before +0; selection compares them equal
+    const s = a.sort();
+    const q30 = quantileSorted(s, n, 0.3);
+    let k = Math.floor((n - 1) * 0.3) + 1;
+    while (k < n && s[k] <= q30) k++;
+    return { resting: quantileSorted(s, k, 0.5), active: quantileSorted(s, n, 0.95), n };
+  }
+  // Order statistics a full sort would give, at the indices quantileSorted reads.
+  const i95 = (n - 1) * 0.95, l95 = Math.floor(i95);
+  const a95 = select(a, l95, 0, n - 1), b95 = l95 + 1 < n ? minOf(a, l95 + 1, n - 1) : a95;
+  const i30 = (n - 1) * 0.3, l30 = Math.floor(i30);
+  const a30 = l30 < l95 ? select(a, l30, 0, l95) : a95;
+  const b30 = l30 + 1 < l95 ? minOf(a, l30 + 1, l95) : l30 + 1 === l95 ? a95 : b95;
+  const q30 = lerp(a30, b30, i30 - l30);
+  let k = 0;
+  for (let i = 0; i < n; i++) if (a[i] <= q30) k++;
+  // resting = median of the k smallest. a[l30] is in place, so search at or below it; any of the k
+  // smallest past index l30 is <= q30 <= s[l30 + 1], so it equals b30.
+  const im = (k - 1) * 0.5, lm = Math.floor(im), hm = Math.min(k - 1, lm + 1);
+  let am = b30, bm = b30;
+  if (lm <= l30) {
+    am = select(a, lm, 0, l30);
+    bm = hm === lm ? am : hm <= l30 ? minOf(a, hm, l30) : b30;
+  }
+  return { resting: lerp(am, bm, im - lm), active: lerp(a95, b95, i95 - l95), n };
 }
 
 // Minutes per level per local day, newest last.
