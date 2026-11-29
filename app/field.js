@@ -11,7 +11,7 @@ import { episodesFrom, consultRows, ownerRows, vetRows, lensCaption } from './ep
 import { reportHtml } from './episode-report.js';
 import { deriveMovement } from './episode-movement.js';
 import { stoodUpFrom } from './stood-up.js';
-import { SESSION_SIGNS, sessionAdvice, sessionCheckPayload } from './session-check.js';
+import { SESSION_SIGNS, sessionAdvice, sessionCheckPayload, checkSaveLabel } from './session-check.js';
 import { refusalPayload, refusalText } from './walk-refusal.js';
 import { contextExtra } from './context-tag.js';
 import { CHAIN_SLOTS, chipsThatFit } from './field-chain.js';
@@ -409,9 +409,10 @@ $('tagSave').onclick = async () => {
 };
 
 // ---------------------------------------------------------------- session check (stop rule, app/session-check.js)
+const syncCheckLabel = () => { $('checkSave').textContent = checkSaveLabel([...$('checkChips').querySelectorAll('[aria-pressed="true"]')]); };
 for (const s of SESSION_SIGNS) {
   const b = document.createElement('button'); b.className = 'chip'; b.textContent = s; b.dataset.sign = s; b.setAttribute('aria-pressed', 'false');
-  b.onclick = () => b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+  b.onclick = () => { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); syncCheckLabel(); };
   $('checkChips').append(b);
 }
 $('checkSave').onclick = async () => {
@@ -423,6 +424,7 @@ $('checkSave').onclick = async () => {
   if (ep) ep.chain.push({ act: 'check', t: Date.now(), eventId: e.event_id });
   await save([e]); await persistEpisode();
   chips.forEach((b) => b.setAttribute('aria-pressed', 'false'));
+  syncCheckLabel();
   $('checkAdvice').textContent = advice.text;
   if (advice.stop) { buzz([60, 60, 60]); hud('reaction', 'turn', 'Stop · add distance', '', 4000); speak('Stop, or move further away.'); }
   else buzz(20);
