@@ -68,12 +68,14 @@ test('permutationP yRanked path (rank residual) matches the reference exactly', 
 });
 
 // sha-free golden: tested count + every finding id and q, recorded from main 62d11d9 before the change.
+// Re-recorded for engine 0.4 (one BH family per target, climb r92): the same finding ids on all 5 seeds;
+// only q moved, because each target's family is smaller.
 const GOLDEN = {
-  3: { tested: 42, findings: ['assoc:energy:walk:0 q=0.0105', 'timing:episodes:15 q=-', 'assoc:episodes:sleep:1 q=0.0105'] },
-  5: { tested: 42, findings: ['assoc:energy:walk:0 q=0.007', 'timing:episodes:15 q=-', 'assoc:episodes:play:0 q=0.007', 'assoc:episodes:sleep:1 q=0.007'] },
-  9: { tested: 42, findings: ['assoc:energy:walk:0 q=0.0105', 'timing:episodes:15 q=-', 'assoc:episodes:play:0 q=0.0105'] },
-  12: { tested: 42, findings: ['assoc:energy:walk:0 q=0.021', 'timing:episodes:15 q=-', 'assoc:episodes:sleep:1 q=0.042'] },
-  21: { tested: 42, findings: ['assoc:energy:walk:0 q=0.007', 'timing:episodes:15 q=-', 'assoc:episodes:play:0 q=0.007', 'assoc:episodes:sleep:1 q=0.007'] },
+  3: { tested: 42, findings: ['assoc:energy:walk:0 q=0.0075', 'timing:episodes:15 q=-', 'assoc:episodes:sleep:1 q=0.007'] },
+  5: { tested: 42, findings: ['assoc:energy:walk:0 q=0.0075', 'timing:episodes:15 q=-', 'assoc:episodes:play:0 q=0.0035', 'assoc:episodes:sleep:1 q=0.0035'] },
+  9: { tested: 42, findings: ['assoc:energy:walk:0 q=0.0075', 'timing:episodes:15 q=-', 'assoc:episodes:play:0 q=0.007'] },
+  12: { tested: 42, findings: ['assoc:energy:walk:0 q=0.0075', 'timing:episodes:15 q=-', 'assoc:episodes:sleep:1 q=0.028'] },
+  21: { tested: 42, findings: ['assoc:energy:walk:0 q=0.0075', 'timing:episodes:15 q=-', 'assoc:episodes:play:0 q=0.0035', 'assoc:episodes:sleep:1 q=0.0035'] },
 };
 test('findPatterns output on the 5 frozen 90-day histories is unchanged (Track settings)', () => {
   for (const seed of [3, 5, 9, 12, 21]) {
