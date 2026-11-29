@@ -39,6 +39,34 @@ test('baseline equals the copy-and-sort reference on 400 random histories', () =
   }
 });
 
+test('baseline equals the reference on orderings that defeat naive selection', () => {
+  // A selection (partial order) path must give the same values as a full sort whatever the input
+  // order: sorted, reversed, organ-pipe, sawtooth, one value, two values, many ties at the cut
+  // points, a single outlier, and sizes around small-range cut-offs.
+  const r = rng(81);
+  const shapes = {
+    sorted: (i, n) => i, reversed: (i, n) => n - i, organ: (i, n) => Math.min(i, n - i),
+    saw: (i) => i % 17, one: () => 7, two: (i) => (i % 2 ? 3 : 900), cut: (i, n) => (i < n * 0.32 ? 5 : i < n * 0.94 ? 300 : 700),
+    outlier: (i, n) => (i === n >> 1 ? 1e6 : 100 + (i % 3)), quant: () => Math.floor(r() * 40) * 12.5, zeros: (i) => (i % 5 ? 0 : i),
+  };
+  // The resting median's upper neighbour sits just past the 30th-percentile index: n 100 puts the
+  // q30 index at 29; 29 distinct low values, 31 ties at q30 (k = 60) and 40 high values, shuffled.
+  const tie = [];
+  for (let i = 0; i < 29; i++) tie.push(i * 1.5);
+  for (let i = 0; i < 31; i++) tie.push(50);
+  for (let i = 0; i < 40; i++) tie.push(100 + i);
+  for (let i = tie.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [tie[i], tie[j]] = [tie[j], tie[i]]; }
+  const tieEps = tie.map((v, i) => ({ t: NOW - (100 - i) * 5000, vedba: v }));
+  assert.deepEqual(baseline(tieEps, { now: NOW }), refBaseline(tieEps, { now: NOW }), 'ties straddling the resting median');
+  for (const n of [60, 61, 62, 63, 64, 80, 127, 128, 129, 1000, 20000]) {
+    for (const [name, f] of Object.entries(shapes)) {
+      const eps = [];
+      for (let i = 0; i < n; i++) eps.push({ t: NOW - (n - i) * 5000, vedba: f(i, n) });
+      assert.deepEqual(baseline(eps, { now: NOW }), refBaseline(eps, { now: NOW }), `${name} n ${n}`);
+    }
+  }
+});
+
 test('baseline matches the reference at the window edge, the 60-epoch minimum and on demo weeks', () => {
   const edge = [];
   for (let i = 0; i < 61; i++) edge.push({ t: NOW - 7 * 864e5 + (i === 0 ? 0 : i), vedba: i % 7 });
