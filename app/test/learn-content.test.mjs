@@ -71,6 +71,30 @@ test('food card: unedited footage where food and name stop working before the re
   assert.ok(c.examples.some((e) => /distance|away/i.test(e.label)), 'an example shows the distance response');
 });
 
+test('growl card: cites the evidence base, places the growl on the ladder and checks for pain', () => {
+  const c = CARDS.find((x) => x.id === 'c-growl');
+  assert.deepEqual(c.evidence, ['avsab2021-position-statement-on-humane-dog-training', 'vieiradecastro2020-does-training-method-matter-evidence-for-the-negative', 'amat2024-the-relationship-between-aggression-and-physical-disease-in']);
+  for (const s of [SRC.avsabHumane, SRC.bsavaLadder, SRC.coopCarePPG, SRC.vieiradecastro2020, SRC.amat2024]) assert.ok(c.sources.includes(s), s);
+  // BSAVA ladder handout (Shepherd 2009): growling sits just below snapping and biting;
+  // "Pain frequently converts a 'flight' response to 'fight'".
+  assert.match(c.explain, /ladder/i);
+  assert.match(c.explain, /snap/i);
+  assert.match(c.explain, /pain/i);
+  // AVSAB 2021: aversive methods linked with later aggression in surveys, which "cannot differentiate
+  // between causation and correlation". Say the limit; do not state "teaches her to skip warnings" as fact.
+  assert.match(c.explain, /AVSAB/);
+  assert.match(c.explain, /survey/i);
+  assert.match(c.explain, /cause/i);
+  assert.doesNotMatch(c.explain, /can teach a dog to skip warnings\./);
+  // Vieira de Castro 2020: 92 dogs, aversive schools, more stress behaviours + cortisol; not randomised.
+  assert.match(c.explain, /92 dogs/);
+  assert.match(c.explain, /not (randomi[sz]ed|a trial)/i);
+  assert.match(c.explain, /vet/i);
+  assert.match(c.explain, /new/i, 'a new growl at the paws is the vet trigger');
+  assert.match(c.explain, /cooperative care/i);
+  assert.doesNotMatch(c.explain, /proven|always|guarantee|cure|stress score|dominan|is (scared|afraid|anxious|in pain)/i);
+});
+
 test('food card: cites the evidence base, names where the food-refusal sign comes from and its limits', () => {
   const c = CARDS.find((x) => x.id === 'c-food');
   assert.deepEqual(c.evidence, ['shnookal2025-exploring-trainer-insights-and-understanding-of-on-lead', 'avsab2021-position-statement-on-humane-dog-training']);
