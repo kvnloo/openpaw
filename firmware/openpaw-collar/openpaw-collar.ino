@@ -489,6 +489,12 @@ static void log_put(const openpaw_record_t *r) {
   if (g_use_flog) openpaw_flog_put(&g_flog, r);  // a failed write loses that one record only
   else openpaw_ring_put(&g_ring, r);
 }
+// A chest-strap RR record: the core stamps it with the open epoch when its first beat's
+// epoch is already stored, so the log stays in seq order for a resumed download.
+static void log_put_rr(const uint8_t rr[OPENPAW_RECORD_SIZE]) {
+  if (g_use_flog) openpaw_flog_put_rr(&g_flog, rr);
+  else openpaw_ring_put_rr(&g_ring, rr, g_core.seq);
+}
 static uint32_t log_count() { return g_use_flog ? g_flog.count : g_ring.count; }
 static int log_get(uint32_t i, uint8_t out[OPENPAW_RECORD_SIZE]) {  // 1 ok, 0 end, -1 lost record
   return g_use_flog ? openpaw_flog_get(&g_flog, i, out) : openpaw_ring_get(&g_ring, i, out);
@@ -521,6 +527,8 @@ BLEClientService hrms(UUID16_SVC_HEART_RATE);
 BLEClientCharacteristic hrmc(UUID16_CHR_HEART_RATE_MEASUREMENT);
 static openpaw_strap_t g_strap;
 static openpaw_hr_t g_hr;  // bpm notified during the open epoch
+static openpaw_hrmq_t g_hrmq;  // notifications waiting for loop() to log their RR intervals
+static openpaw_rr_t g_rr;      // the RR record being filled (loop() only)
 static volatile uint16_t g_strap_conn = BLE_CONN_HANDLE_INVALID;
 static volatile bool g_strap_pair_req = false, g_strap_forget_req = false;
 static volatile bool g_strap_link_ev = false, g_strap_drop_ev = false;
@@ -533,7 +541,31 @@ static void hrm_notify_cb(BLEClientCharacteristic *chr, uint8_t *data, uint16_t 
   if (!openpaw_hrm_parse(data, len, &m)) return;
   taskENTER_CRITICAL();
   openpaw_hr_feed(&g_hr, &m);
+  openpaw_hrmq_push(&g_hrmq, &m);  // loop() logs the RR intervals; a full queue marks a gap
   taskEXIT_CRITICAL();
+}
+// Feed every queued notification's RR intervals to the core with the open epoch and log
+// each record that closes. Runs from loop(), so flash is never written in a callback.
+static void rr_update() {
+  openpaw_hrm_t m;
+  int gap = 0;
+  uint8_t out[OPENPAW_RR_MAX_OUT][OPENPAW_RECORD_SIZE];
+  for (;;) {
+    taskENTER_CRITICAL();
+    const int got = openpaw_hrmq_pop(&g_hrmq, &m, &gap);
+    taskEXIT_CRITICAL();
+    if (!got) break;
+    if (gap) { if (openpaw_rr_break(&g_rr, out[0])) log_put_rr(out[0]); }  // notifications were dropped
+    const int k = openpaw_rr_feed(&g_rr, &m, g_core.seq, out);
+    for (int i = 0; i < k; i++) log_put_rr(out[i]);
+  }
+}
+// The strap link dropped, was forgotten or is being re-paired: log what is queued, then
+// close the partial record so the next beats start a new series.
+static void rr_close() {
+  rr_update();
+  uint8_t b[OPENPAW_RECORD_SIZE];
+  if (openpaw_rr_break(&g_rr, b)) log_put_rr(b);
 }
 // The open epoch's heart rate so far (0 = none): passed to the core, which logs it if the
 // epoch closes in this call; epoch_out then starts the next epoch's average.
@@ -576,6 +608,7 @@ static void strap_update(uint32_t now) {
   if (!g_ble_ok) return;
   if (g_strap_forget_req || g_strap_pair_req) {
     if (g_strap_conn != BLE_CONN_HANDLE_INVALID) Bluefruit.disconnect(g_strap_conn);
+    rr_close();
     if (g_strap_forget_req) openpaw_strap_forget(&g_strap);
     else openpaw_strap_pair(&g_strap, now);
     g_strap_forget_req = g_strap_pair_req = false;
@@ -594,6 +627,7 @@ static void strap_update(uint32_t now) {
   if (g_strap_drop_ev) {
     g_strap_drop_ev = false;
     if (g_strap.state == OPENPAW_STRAP_LINKED) Serial.println("strap=lost");
+    rr_close();
     openpaw_strap_dropped(&g_strap, now);
   }
   const bool want = openpaw_strap_step(&g_strap, now) && g_strap_conn == BLE_CONN_HANDLE_INVALID;
@@ -788,6 +822,8 @@ void setup() {
   openpaw_adv_init(&g_adv, millis());
   openpaw_strap_init(&g_strap);
   openpaw_hr_init(&g_hr);
+  openpaw_hrmq_init(&g_hrmq);
+  openpaw_rr_init(&g_rr);
 
   bool ok = imu_begin();
   flash_probe();
@@ -826,6 +862,7 @@ void loop() {
   uint32_t now = millis();
   link_update(now);
   adv_update(now);
+  rr_update();  // before any epoch closes in this pass, so beats get the epoch they came in
   strap_update(now);
   if ((int32_t)(now - g_next_ms) < 0) {
     if (!g_dumping) delay(g_next_ms - now);  // FreeRTOS delay = CPU sleeps between samples

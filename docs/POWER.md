@@ -176,6 +176,16 @@ costs the Still-minus-Quiet difference above, about 6 µA (XIAO ~25 vs ~19 µA, 
 is already quiet wakes it at the next epoch boundary, so that one 5 s no-sample record has no
 bpm. Pairing and retrying do not hold Quiet off (there is no bpm to lose yet).
 
+**RR records (log space, not power).** While a strap is linked the collar also logs its
+beat-to-beat intervals as RR records, 7 beats each, in the same log as the epochs
+(`openpaw_rr_feed`, `openpaw_flog_put_rr`; host-tested). At 100 bpm that is ~14 more records a
+minute on top of the 12 epoch records, so the log fills about twice as fast while the strap is
+on: the 2 MB flash log holds ~2.3 days instead of ~5.0, and the 256 KB internal-flash log
+(boards without a flash chip) ~6.8 h instead of ~14.9 h, before the oldest records are
+overwritten. The extra flash writes (one 24-byte slot every ~4 s) are not in the estimates
+above and are not measured. Notifications wait in an 8-slot queue until `loop()` writes them;
+if it ever fills, the next record is marked as a series break rather than silently joined.
+
 ## What else costs power (not done yet)
 
 - **Wake on motion.** Both accelerometers can raise an interrupt on motion: LSM6DS3TR-C wake-up and

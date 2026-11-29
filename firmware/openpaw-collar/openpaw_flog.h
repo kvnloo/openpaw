@@ -149,8 +149,8 @@ static inline int openpaw_flog_mount(openpaw_flog_t *L, openpaw_flash_io_t io) {
   L->count = steps * OPENPAW_FLOG_SLOTS + L->head_slot;
   uint8_t b[OPENPAW_RECORD_SIZE] = {0};
   for (uint32_t i = L->count; i > 0; i--)
-    if (openpaw_flog_get(L, i - 1, b) == 1) {  // an anchor carries the seq of the epoch after it
-      L->next_seq = openpaw__le32(b + 2) + (b[0] == OPENPAW_ANCHOR_VERSION ? 0u : 1u);
+    if (openpaw_flog_get(L, i - 1, b) == 1) {  // anchors and RR records carry the epoch still open
+      L->next_seq = openpaw__le32(b + 2) + (b[0] == OPENPAW_ANCHOR_VERSION || b[0] == OPENPAW_RR_VERSION ? 0u : 1u);
       break;
     }
   return 0;
@@ -191,6 +191,17 @@ static inline int openpaw_flog_put_anchor(openpaw_flog_t *L, const openpaw_ancho
   uint8_t b[OPENPAW_FLOG_SLOT];
   openpaw_encode_anchor(a, b);
   return openpaw__put_raw(L, b, a->seq > L->next_seq ? a->seq : L->next_seq);
+}
+
+// Append a chest-strap RR record (openpaw_encode_rr bytes). It is stamped with the epoch
+// open when it is written (next_seq) if its own seq is older: its first beat may have come
+// in an epoch whose record is already stored, and an older seq after that record would
+// break the seq order a resumed download searches by. The seq counter does not move.
+static inline int openpaw_flog_put_rr(openpaw_flog_t *L, const uint8_t rr[OPENPAW_RECORD_SIZE]) {
+  uint8_t b[OPENPAW_FLOG_SLOT];
+  memcpy(b, rr, OPENPAW_RECORD_SIZE);
+  if (openpaw__le32(b + 2) < L->next_seq) openpaw__put32(b + 2, L->next_seq);
+  return openpaw__put_raw(L, b, L->next_seq);
 }
 
 // Index of the oldest good record with seq >= from_seq, or count if none
