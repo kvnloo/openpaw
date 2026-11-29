@@ -188,6 +188,27 @@ test('pain card: cites the referral-caseload review (six clinics, 23% to 82% sus
   assert.doesNotMatch(c.explain, /proven|always|guarantee|cure|stress score|dominan|is (stressed|scared|afraid|anxious|in pain)|analges|medicat|dose/i);
 });
 
+test('tail card: cites the dog-communication review (position, stiffness and wag together, not the wag alone) with its limits', () => {
+  const c = CARDS.find((x) => x.id === 'c-flag');
+  const id = 'siniscalchi2018-communication-in-dogs';
+  assert.deepEqual(c.evidence, [id]);
+  assert.ok(existsSync(new URL(`../../docs/evidence/cards/${id}.md`, import.meta.url)), 'evidence card exists');
+  assert.ok(c.sources.includes(SRC.siniscalchi2018));
+  // Siniscalchi, d'Ingeo, Minunno & Quaranta 2018, Communication in Dogs (Animals 8:131, PMC6116041),
+  // section on visual communication: a tail held high goes with arousal or confidence (greeting, play),
+  // held stiff with threat; a loose side-to-side wag with friendliness; what a fast wag conveys depends on
+  // where the tail is held; wag direction (more to the right toward the owner, more to the left toward an
+  // unfamiliar dog behaving agonistically) is cited from Quaranta 2007 / Siniscalchi 2013.
+  assert.match(c.explain, /review/i);
+  assert.match(c.explain, /stiff/i);
+  assert.match(c.explain, /loose/i);
+  assert.match(c.explain, /where (the|his) tail is held|tail position|how high/i, 'fast wag read with position');
+  assert.match(c.explain, /breed|his (own )?normal/i, 'limit: tail carriage differs by breed');
+  assert.match(c.explain, /not (a )?measure|not what (he|they|dogs) feel|cannot tell you what/i, 'limit: descriptions, not a measure of feeling');
+  assert.match(c.explain, /distance/i, 'the action');
+  assert.doesNotMatch(c.explain, /proven|always means|guarantee|stress score|dominan|is (stressed|scared|afraid|anxious|happy|angry)/i);
+});
+
 test('yawn card: cites the lab, hospital and training studies that coded yawning, with their limits', () => {
   const c = CARDS.find((x) => x.id === 'c-yawn');
   assert.deepEqual(c.evidence, ['beerda1998-behavioural-saliva-cortisol-and-heart-rate-responses-to', 'clark2020-therapy-dogs-and-handlers-behavior-and-salivary-cortisol', 'cooper2014-the-welfare-consequences-and-efficacy-of-training-pet']);
