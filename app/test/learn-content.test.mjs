@@ -139,6 +139,35 @@ test('turn card: footage of a new person standing side-on and not looking while 
   assert.ok(c.examples.every((e) => /\d:\d\d/.test(e.label) && /edited/i.test(e.label)), 'timestamp and edited-footage note');
 });
 
+test('consent card: cites the petting study (28 dogs, 9 kinds of touch) with its limits and a pet-pause-check action', () => {
+  const c = CARDS.find((x) => x.id === 'c-consent');
+  assert.deepEqual(c.evidence, ['kuhne2014-behavioral-and-cardiac-responses-by-dogs-to-physical']);
+  assert.ok(c.sources.includes(SRC.kuhne2014));
+  // Kuhne 2014 (J Vet Behav 9:93-97): 28 owned dogs, an unfamiliar person, 9 kinds of contact in random order
+  // (e.g. petting the back, holding a forepaw, a hand over the muzzle); appeasement gestures (tongue flick,
+  // paw lift, looking or moving away, lip licking) mainly in the paw and muzzle sequences, and went with a
+  // higher heart rate and lower vagal tone.
+  assert.match(c.explain, /28 dogs/);
+  assert.match(c.explain, /unfamiliar|stranger/i);
+  assert.match(c.explain, /paw/i);
+  assert.match(c.explain, /muzzle/i);
+  assert.match(c.explain, /heart rate/i);
+  assert.match(c.explain, /(not|n\u2019t) (what|how) (they|the dogs) felt|not a measure of (feeling|how)/i, 'measured, not felt');
+  assert.match(c.explain, /owner|familiar person|her own person/i, 'limit: a stranger, not the owner');
+  assert.match(c.explain, /pet.{0,20}pause.{0,40}(check|see)/i, 'the pet, pause, check action');
+  assert.doesNotMatch(c.explain, /proven|always|guarantee|cure|stress score|dominan|is (stressed|scared|afraid|anxious|in pain)/i);
+});
+
+test('consent card: footage of a dog lifting his chin off the hand and the handling stopping', () => {
+  const c = CARDS.find((x) => x.id === 'c-consent');
+  assert.ok(Array.isArray(c.examples) && c.examples.length >= 2, 'video examples');
+  // Animal Behaviour Matters, "Ferren dog low stress vet practice": chin rest on a flat palm; at 0:29.5 and 1:13
+  // the head comes up off the palm and both hands come off him.
+  for (const e of c.examples) assert.match(e.url, /^https:\/\/www\.youtube\.com\/watch\?v=aZqC5Oi9nAw&t=\d+s$/, e.url);
+  assert.ok(c.examples.every((e) => /\d:\d\d/.test(e.label)), 'timestamps');
+  assert.ok(c.examples.some((e) => /chin/i.test(e.label) && /hands? (come|comes|came) off|stops?/i.test(e.label)), 'his stop ends the handling');
+});
+
 test('yawn card: cites the lab, hospital and training studies that coded yawning, with their limits', () => {
   const c = CARDS.find((x) => x.id === 'c-yawn');
   assert.deepEqual(c.evidence, ['beerda1998-behavioural-saliva-cortisol-and-heart-rate-responses-to', 'clark2020-therapy-dogs-and-handlers-behavior-and-salivary-cortisol', 'cooper2014-the-welfare-consequences-and-efficacy-of-training-pet']);
