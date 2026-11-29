@@ -95,6 +95,17 @@ test('growl card: cites the evidence base, places the growl on the ladder and ch
   assert.doesNotMatch(c.explain, /proven|always|guarantee|cure|stress score|dominan|is (scared|afraid|anxious|in pain)/i);
 });
 
+test('growl card: footage of the step below a growl in paw handling, and letting go', () => {
+  const c = CARDS.find((x) => x.id === 'c-growl');
+  assert.ok(Array.isArray(c.examples) && c.examples.length >= 2, 'video examples');
+  // Kira Moyer, "4 feeding strategies for counter conditioning to paw handling" (2018): 5:14 he pulls the paw away,
+  // she lets go and the food goes away with it; 5:31-5:50 she says holding on could lead to air snapping, growling or biting.
+  for (const e of c.examples) assert.match(e.url, /^https:\/\/www\.youtube\.com\/watch\?v=l_Bwn17dMZc&t=\d+s$/, e.url);
+  assert.ok(c.examples.some((e) => /pulls? (his|the) paw (away|back)/i.test(e.label) && /lets go/i.test(e.label)), 'withdrawal, then letting go');
+  assert.ok(c.examples.some((e) => /growl/i.test(e.label) && /snap/i.test(e.label)), 'the trainer names the next rungs');
+  assert.ok(c.examples.every((e) => /\d:\d\d/.test(e.label)), 'each label carries its timestamp');
+});
+
 test('food card: cites the evidence base, names where the food-refusal sign comes from and its limits', () => {
   const c = CARDS.find((x) => x.id === 'c-food');
   assert.deepEqual(c.evidence, ['shnookal2025-exploring-trainer-insights-and-understanding-of-on-lead', 'avsab2021-position-statement-on-humane-dog-training']);
