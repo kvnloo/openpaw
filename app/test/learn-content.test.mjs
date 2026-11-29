@@ -168,6 +168,26 @@ test('consent card: footage of a dog lifting his chin off the hand and the handl
   assert.ok(c.examples.some((e) => /chin/i.test(e.label) && /hands? (come|comes|came) off|stops?/i.test(e.label)), 'his stop ends the handling');
 });
 
+test('pain card: cites the referral-caseload review (six clinics, 23% to 82% suspected pain) with its limits and a write-it-down action', () => {
+  const c = CARDS.find((x) => x.id === 'c-pain');
+  assert.deepEqual(c.evidence, ['mills2020-pain-and-problem-behavior-in-cats-and-dogs']);
+  assert.ok(c.sources.includes(SRC.mills2020));
+  // Mills et al. 2020 (Animals 10:318, PMC7071134), Table 1: behaviour referral caseloads at six clinics
+  // (Bristol, Lincoln, two in Pennsylvania, Missouri/Illinois, Barcelona); a painful condition was suspected
+  // in 23% to 82% of behaviour cases, the hip most often; the abstract calls about a third conservative.
+  // Reviewed military working dogs with lower-back (lumbosacral) narrowing: reluctance to jump up.
+  assert.match(c.explain, /six/i);
+  assert.match(c.explain, /23%/);
+  assert.match(c.explain, /82%/);
+  assert.match(c.explain, /hip/i);
+  assert.match(c.explain, /jump/i);
+  assert.match(c.explain, /suspected/i, 'limit: suspected, not all confirmed');
+  assert.match(c.explain, /referr|specialist/i, 'limit: referral caseloads, not all dogs');
+  assert.match(c.explain, /cannot diagnose|can\u2019t diagnose/i);
+  assert.match(c.explain, /write down|note/i, 'the write-it-down action');
+  assert.doesNotMatch(c.explain, /proven|always|guarantee|cure|stress score|dominan|is (stressed|scared|afraid|anxious|in pain)|analges|medicat|dose/i);
+});
+
 test('yawn card: cites the lab, hospital and training studies that coded yawning, with their limits', () => {
   const c = CARDS.find((x) => x.id === 'c-yawn');
   assert.deepEqual(c.evidence, ['beerda1998-behavioural-saliva-cortisol-and-heart-rate-responses-to', 'clark2020-therapy-dogs-and-handlers-behavior-and-salivary-cortisol', 'cooper2014-the-welfare-consequences-and-efficacy-of-training-pet']);
