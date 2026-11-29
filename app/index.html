@@ -275,7 +275,7 @@
             <button id="btnSync" class="btn" disabled>Download backlog</button>
             <button id="btnExport" class="btn" disabled>Export OpenPaw JSONL</button>
             <button id="btnPage" class="btn" disabled>Save as a page</button>
-            <button id="btnClear" class="btn">Clear stored data</button>
+            <button id="btnClear" class="btn" disabled>Clear stored data</button>
           </div>
           <div class="row">
             <button id="btnStrapPair" class="btn" disabled>Pair strap to collar</button>
@@ -319,6 +319,7 @@ async function refreshStats() {
   $('stats').textContent = `${n.toLocaleString()} events stored in this browser`;
   $('btnExport').disabled = n === 0;
   $('btnPage').disabled = n === 0;
+  $('btnClear').disabled = n === 0;
 }
 refreshStats();
 
