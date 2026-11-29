@@ -34,6 +34,12 @@ export function sessionAdvice(signs) {
   };
 }
 
+// Save-button text: says what one tap will log (no sign tapped = "no stop signs", sessionAdvice([])).
+export function checkSaveLabel(signs) {
+  if (!signs.length) return 'Log: no stop signs';
+  return `Log ${signs.length} sign${signs.length === 1 ? '' : 's'}`;
+}
+
 export function sessionCheckPayload(signs) {
   for (const s of signs) if (!SESSION_SIGNS.includes(s)) throw new Error(`unknown sign: ${s}`);
   return { metric: 'session.check', value: signs.slice(), extra: { rule: SESSION_CHECK.rule, advice_shown: sessionAdvice(signs).text } };
