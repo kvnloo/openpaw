@@ -128,6 +128,17 @@ test('turn card: cites the stranger-approach study and the calming-signals pilot
   assert.doesNotMatch(c.explain, /proven|always|guarantee|cure|stress score|dominan|is (scared|afraid|anxious|in pain)|calming signal proves/i);
 });
 
+test('turn card: footage of a new person standing side-on and not looking while a fearful dog sniffs nearby', () => {
+  const c = CARDS.find((x) => x.id === 'c-turn');
+  assert.ok(Array.isArray(c.examples) && c.examples.length >= 1, 'video example');
+  // Upstate Canine Academy, "How to introduce fearful dog to new people?": 5:17-5:23 the trainer holds the lead,
+  // stands side-on, does not look at the muzzled dog, who sniffs the floor a step from his feet; burned-in caption
+  // "avoid eye contact, and give the dog space". Edited footage (several camera angles).
+  for (const e of c.examples) assert.match(e.url, /^https:\/\/www\.youtube\.com\/watch\?v=TIKgs2WbF8A&t=\d+s$/, e.url);
+  assert.ok(c.examples.some((e) => /side-on|sideways/i.test(e.label) && /not look|no eye contact|looks? away/i.test(e.label)), 'the stranger posture the card asks for');
+  assert.ok(c.examples.every((e) => /\d:\d\d/.test(e.label) && /edited/i.test(e.label)), 'timestamp and edited-footage note');
+});
+
 test('food card: cites the evidence base, names where the food-refusal sign comes from and its limits', () => {
   const c = CARDS.find((x) => x.id === 'c-food');
   assert.deepEqual(c.evidence, ['shnookal2025-exploring-trainer-insights-and-understanding-of-on-lead', 'avsab2021-position-statement-on-humane-dog-training']);

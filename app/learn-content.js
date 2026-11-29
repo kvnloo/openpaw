@@ -362,7 +362,10 @@ export const CARDS = [
     choices: ['She is being rude', 'She may be asking for space; let her choose not to greet', 'She wants a treat from the stranger', 'She did not notice the stranger'], answer: 1,
     explain: 'Turning away and sudden sniffing are often signs of unease or conflict avoidance, not rudeness. In a study of 53 dogs on lead, two strangers walked up to each dog once: one bent forward and staring, one upright, with a soft look and then looking away. 26 of 53 dogs barked and lunged at the bent-forward approach and 11 of 53 at the upright one; in the bent-forward approach, head turning was seen more in the dogs that did not bark or lunge. In a pilot study of 24 dogs meeting other dogs off lead, head turning and turning away were among the most common of these signals, and when one followed aggressive behaviour from the other dog, that dog\u2019s aggression eased in 58 of 73 cases. Both studies record what dogs did, not what they felt, and the pilot was between dogs, not with people. Let her choose not to say hello, and ask the stranger to stand up straight and look away.',
     sources: [SRC.aspca, SRC.mariti2017, SRC.pedretti2023],
-    evidence: ['pedretti2023-appeasement-function-of-displacement-behaviours-dogs-behavioural-displays', 'mariti2017-analysis-of-the-intraspecific-visual-communication-in-the-domestic'] },
+    evidence: ['pedretti2023-appeasement-function-of-displacement-behaviours-dogs-behavioural-displays', 'mariti2017-analysis-of-the-intraspecific-visual-communication-in-the-domestic'],
+    examples: [
+      { url: 'https://www.youtube.com/watch?v=TIKgs2WbF8A&t=317s', label: 'A new person holds the lead upright and side-on and does not look at the muzzled dog, who sniffs the floor a step from his feet (5:17 to 5:23, edited training video)' },
+    ] },
   { id: 'c-stack', lesson: 'threshold', art: { posture: 'stiff', ears: 'forward', eye: 'hard', mouth: 'tense', tail: 'high', prop: 'dog' },
     context: 'Your dog usually copes with dogs at 30 m. Today, after fireworks last night and a busy vet visit, he barks at a dog 40 m away.',
     choices: ['He suddenly became aggressive', 'Trigger stacking: earlier stress may have lowered his threshold', 'The other dog was rude', 'He needs more exposure today'], answer: 1,
