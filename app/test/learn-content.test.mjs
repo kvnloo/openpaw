@@ -139,6 +139,29 @@ test('turn card: footage of a new person standing side-on and not looking while 
   assert.ok(c.examples.every((e) => /\d:\d\d/.test(e.label) && /edited/i.test(e.label)), 'timestamp and edited-footage note');
 });
 
+test('yawn card: cites the lab, hospital and training studies that coded yawning, with their limits', () => {
+  const c = CARDS.find((x) => x.id === 'c-yawn');
+  assert.deepEqual(c.evidence, ['beerda1998-behavioural-saliva-cortisol-and-heart-rate-responses-to', 'clark2020-therapy-dogs-and-handlers-behavior-and-salivary-cortisol', 'cooper2014-the-welfare-consequences-and-efficacy-of-training-pet']);
+  for (const s of [SRC.beerda1997, SRC.clark2020, SRC.cooper2014]) assert.ok(s && c.sources.includes(s), s);
+  // Beerda 1998: 10 dogs, lab; yawning rose a little with unpleasant stimuli the dogs could see coming;
+  // no single behaviour tracked cortisol or heart rate.
+  assert.match(c.explain, /10 dogs/);
+  assert.match(c.explain, /no (link|single)|not (linked|tied)/i, 'one behaviour did not track the body measures');
+  // Clark 2020 (PMID 33282927): nine therapy dogs, first three hospital visits; panting, lip licking and
+  // yawning most reported; saliva cortisol did not differ pre- vs post-visit.
+  assert.match(c.explain, /nine therapy dogs/i);
+  assert.match(c.explain, /hospital/i);
+  assert.match(c.explain, /cortisol did not/i);
+  // Cooper 2014 (PMID 25184218): 63 dogs, three groups of 21; e-collar group yawned more often and spent more
+  // time tense than the reward-based group.
+  assert.match(c.explain, /63 dogs/);
+  assert.match(c.explain, /e-collar|electronic collar/i);
+  assert.match(c.explain, /reward/i);
+  assert.match(c.explain, /tired/i, 'the ordinary reason is named');
+  assert.match(c.explain, /car|quiet(er)? (corner|room|spot)/i, 'a concrete waiting-room option');
+  assert.doesNotMatch(c.explain, /proven|always|guarantee|cure|stress score|dominan|is (stressed|scared|afraid|anxious|in pain)/i);
+});
+
 test('food card: cites the evidence base, names where the food-refusal sign comes from and its limits', () => {
   const c = CARDS.find((x) => x.id === 'c-food');
   assert.deepEqual(c.evidence, ['shnookal2025-exploring-trainer-insights-and-understanding-of-on-lead', 'avsab2021-position-statement-on-humane-dog-training']);
