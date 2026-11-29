@@ -36,7 +36,8 @@ export const RR_PER_RECORD = 7;
 // One 20-byte record -> object, or null for the end-of-dump marker (version 0xFF).
 // Version 2 is a time anchor (openpaw_anchor_t): {anchor: true, seq, uptime_s, unix_s, boot_seq}.
 // Version 3 holds up to 7 chest-strap RR intervals (openpaw_rr_rec_t): {rr: true, seq, brk,
-// rr_1024, rr_ms}; seq = the epoch open at its first beat, brk = the series broke before it.
+// rr_1024, rr_ms}; seq = the epoch open at its first beat (or, if that epoch was already
+// stored when the record closed, the epoch open then), brk = the series broke before it.
 export function decodeRecord(bytes, offset = 0) {
   const v = view(bytes);
   const version = v.getUint8(offset);
@@ -304,7 +305,7 @@ export function recordToEvents(rec, { dogId, deviceId, clock, epochS = 5, origin
 
 // RR records from the collar's log (version 3) -> physiology.rr_intervals events.
 // dated = dateBacklog's dated list: a record takes the time of the epoch whose seq it carries
-// (the epoch open at its first beat); without one it is returned in `undated` (a later
+// (the epoch open at its first beat, or up to one epoch later; see decodeRecord); without one it is returned in `undated` (a later
 // download of that epoch can date it). The id is built from the beats themselves, so the
 // same record downloaded again overwrites its stored event wherever the download began.
 export function rrToEvents(rrRecs, { dogId, deviceId, dated, firmwareVersion = null }) {

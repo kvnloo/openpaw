@@ -120,6 +120,20 @@ int main(int argc, char **argv) {
   CHECK(openpaw_ring_find(&q, 0) == 0, "find 0 -> oldest");
   CHECK(openpaw_ring_find(&q, 999) == 8, "find past end -> count");
   CHECK(openpaw_ring_get(&q, 8, o) == 0, "get out of range");
+  {  // RR records go in the RAM ring too (no flash chip): stamped with the open epoch if older
+    uint8_t rs[4 * OPENPAW_RECORD_SIZE]; openpaw_ring_t rq_; openpaw_ring_init(&rq_, rs, 4);
+    openpaw_record_t e = rest; e.seq = 7; openpaw_ring_put(&rq_, &e);
+    openpaw_rr_rec_t rr = {7, 1, 0, {900, 0, 0, 0, 0, 0, 0}}, back;
+    uint8_t rb[OPENPAW_RECORD_SIZE]; openpaw_encode_rr(&rr, rb);
+    openpaw_ring_put_rr(&rq_, rb, 8);  // closed after epoch 7 was stored: epoch 8 is open
+    memset(&back, 0, sizeof back);
+    CHECK(rq_.count == 2 && openpaw_ring_get(&rq_, 1, o) && openpaw_decode_rr(o, &back) && back.seq == 8 && back.rr_1024[0] == 900,
+          "ring rr stamped with the open epoch (seq %u)", back.seq);
+    CHECK(openpaw_ring_find(&rq_, 8) == 1, "ring find 8 includes the rr record");
+    rr.seq = 8; openpaw_encode_rr(&rr, rb); openpaw_ring_put_rr(&rq_, rb, 8);
+    openpaw_ring_get(&rq_, 2, o); openpaw_decode_rr(o, &back);
+    CHECK(back.seq == 8, "ring rr closing in its own epoch keeps seq %u", back.seq);
+  }
 
   // 9. storage pick from a JEDEC ID (0x9F reply: manufacturer, type, capacity code)
   openpaw_flash_t fl;
@@ -245,6 +259,24 @@ int main(int argc, char **argv) {
     k = openpaw_rr_feed(&acc, &hm, 10, ro);
     CHECK(k == OPENPAW_RR_MAX_OUT && acc.cur.n == 0,
           "worst case (6 pending, then beat, beat, 0, beat, 0 ...) fits the out array (k=%d)", k);
+  }
+  {  // the BLE callback queues parsed notifications; loop() feeds them in order. A full queue
+     // drops the newest and the next one queued says a gap came before it (series break).
+    openpaw_hrmq_t mq; openpaw_hrmq_init(&mq);
+    openpaw_hrm_t hm, got; memset(&hm, 0, sizeof hm); hm.contact = 1; hm.n_rr = 1;
+    int gap = -1;
+    CHECK(openpaw_hrmq_pop(&mq, &got, &gap) == 0, "empty queue pops nothing");
+    for (int i = 0; i < OPENPAW_HRMQ_LEN; i++) { hm.rr_1024[0] = (uint16_t)(600 + i); CHECK(openpaw_hrmq_push(&mq, &hm) == 1, "push %d", i); }
+    hm.rr_1024[0] = 999;
+    CHECK(openpaw_hrmq_push(&mq, &hm) == 0, "a full queue refuses the newest notification");
+    CHECK(openpaw_hrmq_pop(&mq, &got, &gap) == 1 && got.rr_1024[0] == 600 && gap == 0, "oldest first, no gap before it");
+    hm.rr_1024[0] = 700;
+    CHECK(openpaw_hrmq_push(&mq, &hm) == 1, "room again after a pop");
+    int n = 0, last_gap = -1; uint16_t last = 0;
+    while (openpaw_hrmq_pop(&mq, &got, &gap)) { n++; last = got.rr_1024[0]; last_gap = gap; if (n < OPENPAW_HRMQ_LEN) CHECK(gap == 0, "no gap inside the kept run (%d)", n); }
+    CHECK(n == OPENPAW_HRMQ_LEN && last == 700 && last_gap == 1, "the first one queued after the drop carries the gap (n %d last %u gap %d)", n, last, last_gap);
+    hm.rr_1024[0] = 701; openpaw_hrmq_push(&mq, &hm);
+    CHECK(openpaw_hrmq_pop(&mq, &got, &gap) == 1 && gap == 0, "the gap is reported once");
   }
 
   // 12. still mode: after 5 min of still epochs with no phone connected the collar

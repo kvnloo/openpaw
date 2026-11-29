@@ -762,8 +762,10 @@ static inline int openpaw_decode_anchor(const uint8_t b[OPENPAW_RECORD_SIZE], op
 
 // ---- RR intervals from the chest strap (20 bytes, version byte 3). The epoch record has
 // no room for beat-to-beat intervals, so they get their own record in the same log, 7 beats
-// each. seq is the epoch that was open when the record's first beat arrived, so RR records
-// sort with that epoch the way anchors do (and the log's seq search reads them unchanged).
+// each. seq is the epoch that was open when the record's first beat arrived; if that epoch's
+// record is already stored when this one is written, the log stamps it with the epoch open
+// then (openpaw_flog_put_rr / openpaw_ring_put_rr), so RR records sort with an epoch the way
+// anchors do and a download resumed by seq never skips one.
 // Wire: [0]=3 [1]=n (1..7) | 0x80 when the series broke before its first beat (first beats,
 //       contact lost, a 0 interval, link drop or forget) [2..6) seq [6..20) n x uint16 RR
 //       in 1/1024 s, unused slots 0. Must match app decodeRecord().
@@ -844,6 +846,41 @@ static inline int openpaw_rr_feed(openpaw_rr_t *a, const openpaw_hrm_t *m, uint3
   return k;
 }
 
+// Notifications from the strap's BLE callback wait here until loop() feeds them to
+// openpaw_rr_feed and writes the records (flash is never written from a callback). A strap
+// notifies about once a second and loop() runs at least once per epoch, so 8 is plenty;
+// when it is full the newest is dropped and the next one queued carries gap = 1, which
+// loop() turns into a series break. Callers guard push/pop with a critical section.
+#define OPENPAW_HRMQ_LEN 8
+typedef struct {
+  openpaw_hrm_t m[OPENPAW_HRMQ_LEN];
+  uint8_t gap_before[OPENPAW_HRMQ_LEN];
+  uint8_t head, count, gap;  // gap: a notification was dropped since the last one queued
+} openpaw_hrmq_t;
+
+static inline void openpaw_hrmq_init(openpaw_hrmq_t *q) { memset(q, 0, sizeof(*q)); }
+
+// 1 queued, 0 dropped (full).
+static inline int openpaw_hrmq_push(openpaw_hrmq_t *q, const openpaw_hrm_t *m) {
+  if (q->count >= OPENPAW_HRMQ_LEN) { q->gap = 1; return 0; }
+  const uint8_t i = (uint8_t)((q->head + q->count) % OPENPAW_HRMQ_LEN);
+  q->m[i] = *m;
+  q->gap_before[i] = q->gap;
+  q->gap = 0;
+  q->count++;
+  return 1;
+}
+
+// 1 and the oldest notification in *m (*gap = 1 if some were dropped just before it), else 0.
+static inline int openpaw_hrmq_pop(openpaw_hrmq_t *q, openpaw_hrm_t *m, int *gap) {
+  if (!q->count) return 0;
+  *m = q->m[q->head];
+  *gap = q->gap_before[q->head];
+  q->head = (uint8_t)((q->head + 1) % OPENPAW_HRMQ_LEN);
+  q->count--;
+  return 1;
+}
+
 // ---- Record ring buffer (RAM). Flash persistence wraps the same interface. ----
 typedef struct {
   uint8_t *buf;          // capacity * OPENPAW_RECORD_SIZE bytes
@@ -858,6 +895,17 @@ static inline void openpaw_ring_init(openpaw_ring_t *q, uint8_t *storage, uint32
 
 static inline void openpaw_ring_put(openpaw_ring_t *q, const openpaw_record_t *r) {
   openpaw_encode(r, q->buf + (size_t)q->head * OPENPAW_RECORD_SIZE);
+  q->head = (q->head + 1) % q->capacity;
+  if (q->count < q->capacity) q->count++;
+}
+
+// Store an RR record (openpaw_encode_rr bytes); open_seq = the epoch open now. A record
+// whose first beat came in an epoch already stored takes open_seq, so the ring stays in seq
+// order for openpaw_ring_find (same rule as openpaw_flog_put_rr).
+static inline void openpaw_ring_put_rr(openpaw_ring_t *q, const uint8_t rr[OPENPAW_RECORD_SIZE], uint32_t open_seq) {
+  uint8_t *b = q->buf + (size_t)q->head * OPENPAW_RECORD_SIZE;
+  memcpy(b, rr, OPENPAW_RECORD_SIZE);
+  if (openpaw__le32get(b + 2) < open_seq) openpaw__le32put(b + 2, open_seq);
   q->head = (q->head + 1) % q->capacity;
   if (q->count < q->capacity) q->count++;
 }

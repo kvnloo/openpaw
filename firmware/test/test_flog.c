@@ -201,6 +201,35 @@ int main(void) {
   CHECK(openpaw_flog_find(&A2, 11) == 12, "sync from 11 starts after it: %u", openpaw_flog_find(&A2, 11));
   free(an.mem);
 
+  // 10. chest-strap RR records (version 3) live in the same log too. One whose first beat came
+  //     in epoch S but that closes after epoch record S was stored is stamped S+1 (the epoch
+  //     open when it is written), so the log stays in seq order and a download resumed from
+  //     S+1 still finds it. Like an anchor it never moves the seq counter, also after a remount.
+  simflash_t rf = sim_new(4 * OPENPAW_FLOG_SECTOR, 0xFF);
+  openpaw_flash_io_t rio = io_for(&rf);
+  openpaw_flog_t R; openpaw_flog_mount(&R, rio);
+  for (uint32_t s = 0; s < 10; s++) { openpaw_record_t r = rec(s); openpaw_flog_put(&R, &r); }  // epoch 10 is open
+  openpaw_rr_rec_t q = {9, 7, 0, {800, 801, 802, 803, 804, 805, 806}};  // its first beat came in epoch 9
+  uint8_t rb[OPENPAW_RECORD_SIZE]; openpaw_encode_rr(&q, rb);
+  CHECK(openpaw_flog_put_rr(&R, rb) == 0, "put rr");
+  CHECK(R.count == 11 && R.next_seq == 10, "rr counted, seq unchanged: count %u next %u", R.count, R.next_seq);
+  openpaw_rr_rec_t q2; memset(&q2, 0, sizeof q2);
+  CHECK(openpaw_flog_get(&R, 10, rb) == 1 && openpaw_decode_rr(rb, &q2) && q2.seq == 10 && q2.n == 7 && q2.rr_1024[6] == 806,
+        "an RR record that closes after epoch 9 was stored carries the open epoch 10 (seq %u)", q2.seq);
+  CHECK(openpaw_flog_find(&R, 10) == 10, "a download resumed from 10 includes it: %u", openpaw_flog_find(&R, 10));
+  openpaw_flog_t R2; openpaw_flog_mount(&R2, rio);
+  CHECK(R2.count == 11 && R2.next_seq == 10, "remount with an RR record last: count %u next %u", R2.count, R2.next_seq);
+  openpaw_rr_rec_t q3 = {10, 2, 1, {700, 701, 0, 0, 0, 0, 0}};  // closes inside its own epoch
+  openpaw_encode_rr(&q3, rb);
+  CHECK(openpaw_flog_put_rr(&R2, rb) == 0, "put rr 2");
+  memset(&q2, 0, sizeof q2);
+  CHECK(openpaw_flog_get(&R2, 11, rb) == 1 && openpaw_decode_rr(rb, &q2) && q2.seq == 10 && q2.n == 2 && q2.brk == 1,
+        "an RR record closing in its own epoch keeps its seq (%u)", q2.seq);
+  { openpaw_record_t r = rec(R2.next_seq); openpaw_flog_put(&R2, &r); }
+  CHECK(seq_at(&R2, 12, &rc) == 10 && rc == 1 && R2.next_seq == 11, "the epoch after them keeps seq 10");
+  CHECK(openpaw_flog_find(&R2, 11) == R2.count, "a download from 11 starts after them");
+  free(rf.mem);
+
   printf("flog: %u records per 4 KB sector, 2 MB = %u records = %.2f days at 5 s\n", OPENPAW_FLOG_SLOTS,
          openpaw_flog_capacity(two_mb), openpaw_flog_capacity(two_mb) * 5.0 / 86400.0);
   free(f.mem); free(w.mem); free(p.mem); free(g.mem);
