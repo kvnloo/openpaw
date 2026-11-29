@@ -15,7 +15,7 @@ Legend: **[D]** = value from a datasheet (source linked below), **[E]** = estima
 |---|---|---|---|---|
 | **Active** | Default | XIAO: LSM6DS3TR-C at 52 Hz low-power, samples queued in its FIFO; T1000-E: QMA6100P at 50 Hz, samples queued in its 64-frame FIFO | XIAO: 1 per second (FIFO read); T1000-E: 1.25 per second (FIFO read every 0.8 s) | Advertising every 100 ms for 30 s after boot or a disconnect, then every 1 s; Advertising every 2 s once no phone has connected for 10 min ("parked") |
 | **Still** | 5 min of still epochs (mean VeDBA under 60 mg, no burst, no sensor gap) and no phone connected | XIAO: 12.5 Hz low-power, FIFO; T1000-E: 12.5 Hz, FIFO | XIAO: 1 per second; T1000-E: 1.25 per second | As in Active (usually parked: 2 s) |
-| **Quiet** (both boards, firmware after 0.4.0; T1000-E since the QMA6100P any-motion change) | 1 more minute of still epochs in Still mode (12 epochs), no phone connected | XIAO: still running at 12.5 Hz low-power, FIFO off, wake-up interrupt latched on INT1; T1000-E: QMA6100P still running at its Still rate, FIFO not read, any-motion interrupt latched on INT1 (P1.02) | 1 per 5 s epoch (one pin read, one no-sample record); every 12th epoch is sampled for real (a check epoch) | As in Still |
+| **Quiet** (both boards, firmware 0.5.0 and later; T1000-E since the QMA6100P any-motion change) | 1 more minute of still epochs in Still mode (12 epochs), no phone connected | XIAO: still running at 12.5 Hz low-power, FIFO off, wake-up interrupt latched on INT1; T1000-E: QMA6100P still running at its Still rate, FIFO not read, any-motion interrupt latched on INT1 (P1.02) | 1 per 5 s epoch (one pin read, one no-sample record); every 12th epoch is sampled for real (a check epoch) | As in Still |
 | **Connected, downloading** | The app is connected and a backlog download runs (and for 2 s after it ends) | As in Active (a connected phone always gets the full rate) | As in Active | Asks for connection events every 15 ms |
 | **Connected, idle** | Connected, no download for 2 s | As in Active | As in Active | Asks for 200 ms events with peripheral latency 4: the collar may skip up to 4 empty events, so it answers at least once a second, and sooner whenever it has a live record to send |
 
@@ -144,7 +144,7 @@ the app starts another download. Live records (one per 5 s epoch) and status sti
 The intervals stay inside the BLE Core rule that the supervision timeout (4 s) is longer than
 2 × interval × (latency + 1) = 2 s.
 
-## Strap scan: a chest strap read by the collar (firmware after 0.4.0)
+## Strap scan: a chest strap read by the collar (firmware 0.5.0 and later)
 
 The collar can log a Heart Rate strap (for example a Polar H10) by itself, as a BLE
 central, so heart rate lands in each epoch's `hr_bpm` without a phone nearby. Scanning
@@ -220,7 +220,7 @@ if it ever fills, the next record is marked as a series break rather than silent
     battery), with `provenance.quality.no_sample`; the live views skip it; `tools/check_export.py`
     counts it for spacing and leaves it out of the still/moving, burst and posture checks. It
     records only "the sensor was not read", never "the dog was still".
-  - *Quiet mode (XIAO, firmware after 0.4.0; compiled and host-tested, not yet run on hardware).*
+  - *Quiet mode (XIAO, firmware 0.5.0 and later; compiled and host-tested, not yet run on hardware).*
     After 12 more still epochs in Still mode (1 minute) with no phone, `openpaw_quiet_step()` in
     `openpaw_core.h` stops the FIFO reads. The LSM6DS3TR-C keeps running at 12.5 Hz with its
     wake-up event routed to INT1 and latched (`TAP_CFG` 58h = `0x81`, `WAKE_UP_THS` 5Bh = 1, i.e.

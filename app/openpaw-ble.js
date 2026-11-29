@@ -210,7 +210,7 @@ export function encodeSetTime(unixMs) {
 }
 export const CMD_STOP = Uint8Array.of(0x02);
 export const CMD_FIND_ME = Uint8Array.of(0x10);
-// The collar as a chest strap's BLE central (firmware after 0.4.0; older firmware ignores both):
+// The collar as a chest strap's BLE central (firmware 0.5.0 and later; older firmware ignores both):
 // 0x30 opens one 30 s window to link any Heart Rate strap, 0x31 forgets it.
 export const CMD_STRAP_PAIR = Uint8Array.of(0x30);
 export const CMD_STRAP_FORGET = Uint8Array.of(0x31);

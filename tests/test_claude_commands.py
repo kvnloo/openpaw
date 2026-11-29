@@ -122,6 +122,24 @@ class ReleaseLinkTests(unittest.TestCase):
         self.assertNotIn('the next firmware (0.4)', guide.lower())
         self.assertIn('Firmware 0.4 and later samples 10 times a second', guide)
 
+    def test_firmware_ships_strap_quiet_and_internal_log_in_a_release_newer_than_0_4(self):
+        # Collar-paired chest strap + RR log, Quiet mode, no-sample epochs, internal-flash
+        # log and the ble= boot key landed after 0.4.0.
+        text = FIRMWARE.read_text(encoding='utf-8')
+        version = re.search(r'#define OPENPAW_FW_VERSION \"([^\"]+)\"', text).group(1)
+        self.assertGreaterEqual(tuple(int(p) for p in version.split('.')), (0, 5, 0))
+
+    def test_user_text_names_0_5_instead_of_an_unreleased_after_0_4(self):
+        # Once 0.5.0 exists, "firmware after/newer than 0.4.0" points at a download that
+        # has a name: say "0.5.0 and later" everywhere a user reads it.
+        files = [GUIDE, APP_JS, ROOT / 'app' / 'index.html', ROOT / 'docs' / 'POWER.md',
+                 COMMANDS / 'verify-collar.md', FIRMWARE]
+        for path in files:
+            text = path.read_text(encoding='utf-8')
+            for stale in ('after 0.4.0', 'newer than 0.4.0'):
+                self.assertNotIn(stale, text, f'{path.name} still says "{stale}"')
+        self.assertIn('Firmware 0.5.0 and later', GUIDE.read_text(encoding='utf-8'))
+
 
 class VerifyCollarTests(unittest.TestCase):
     def test_serial_csv_header_matches_firmware(self):
