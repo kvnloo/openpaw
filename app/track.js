@@ -3,7 +3,7 @@
 import * as S from './store.js';
 import { TEMPLATES, findPatterns, demoHistory, metricFor, slug, ENGINE_VERSION, APP_PERMS, DEFAULT_MAX_Q } from './patterns.js';
 import { packGroups } from './tile-pack.js';
-import { emptyLine } from './tile-meta.js';
+import { emptyLine, unitText } from './tile-meta.js';
 import { todayRows, dayLabel, dayRuler, rulerLabels } from './today-list.js';
 import { tabStep } from './tab-keys.js';
 
@@ -80,7 +80,7 @@ function renderTiles() {
   $('#tiles').innerHTML = groups.map(({ cat, label, ts, span, last, pair }) => {
     return `<div class="grp${pair ? ' pair' : ''}" style="--n:${span};--last:${last}"><div class="micro cat">${label}</div><div class="tiles">${ts.map((t) => {
       const tot = totalToday(t);
-      const today = tot ? (t.type === 'scale' ? `avg ${fmt(tot.v)}` : t.type === 'check' ? `${tot.n}× today` : `${fmt(tot.v)} ${t.unit || ''}`) : '';
+      const today = tot ? (t.type === 'scale' ? `avg ${fmt(tot.v)}` : t.type === 'check' ? `${tot.n}× today` : `${fmt(tot.v)} ${unitText(t.unit, tot.v)}`) : '';
       const key = t.category === 'behavior'; // reactivity is the first use case: Episode is the grid's focal tile
       return `<button class="tile${key ? ' key' : ''}" data-t="${esc(t.id)}">${key ? '<span class="br tl"></span><span class="br bR"></span>' : ''}<span class="tap" aria-hidden="true">+</span><span class="nm">${esc(t.name)}</span><span>${today ? `<span class="today">${esc(today)}</span>` : `<span class="meta">${esc(emptyLine(t))}</span>`}</span></button>`;
     }).join('')}${cat === 'custom' ? '<button class="tile add" data-go="trackers"><span class="tap" aria-hidden="true">+</span><span class="nm">New tracker</span><span><span class="meta">anything you like</span></span></button>' : ''}</div></div>`;
@@ -101,7 +101,7 @@ function describe(e) {
   if (m.startsWith('track.')) {
     const t = trackers.find((x) => metricFor(x) === m);
     const name = t ? t.name : m.slice(6);
-    const val = t && t.type === 'check' ? '' : `${fmt(p.value)}${p.unit ? ' ' + p.unit : t && t.unit ? ' ' + t.unit : ''}`;
+    const val = t && t.type === 'check' ? '' : `${fmt(p.value)}${(p.unit || (t && t.unit)) ? ' ' + unitText(p.unit || t.unit, p.value) : ''}`;
     return [name, [val, p.note].filter(Boolean).join(' · ')];
   }
   if (LABELS[m]) return LABELS[m](p);
@@ -143,7 +143,7 @@ function openSheet(t, ev) {
   $('#shCat').textContent = (CATS.find((c) => c[0] === (t.category || 'custom')) || [, 'Tracker'])[1];
   $('#shTitle').textContent = t.name;
   const quick = t.type === 'check' ? [] : (t.quick || []);
-  const unitFor = (q) => (!t.unit || t.type === 'scale' || t.unit.length >= 8 ? '' : ' ' + (q === 1 && /s$/.test(t.unit) ? t.unit.slice(0, -1) : t.unit));
+  const unitFor = (q) => (!t.unit || t.type === 'scale' || t.unit.length >= 8 ? '' : ' ' + unitText(t.unit, q));
   $('#shChips').innerHTML = quick.map((q) => `<button class="chip" data-q="${q}" aria-pressed="false">${fmt(q)}${esc(unitFor(q))}</button>`).join('');
   $('#shValWrap').hidden = t.type === 'check';
   $('#shVal').value = ''; $('#shVal').placeholder = t.unit || '';
@@ -161,7 +161,7 @@ async function logValue(t, value, when, note) {
   events.push(e);
   if (navigator.vibrate) navigator.vibrate(12);
   refreshToday(t.id);
-  toast(`${t.name} logged${t.type === 'check' ? '' : ` · ${fmt(value)}${t.unit ? ' ' + t.unit : ''}`}`, e.event_id);
+  toast(`${t.name} logged${t.type === 'check' ? '' : ` · ${fmt(value)}${t.unit ? ' ' + unitText(t.unit, value) : ''}`}`, e.event_id);
 }
 async function retract(id) {
   const r = S.retractEvent(DOG, id);

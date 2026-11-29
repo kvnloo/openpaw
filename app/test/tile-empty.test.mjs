@@ -21,7 +21,7 @@ test('amount trackers show zero in the logged form plus "today"', () => {
   assert.equal(emptyLine(byId.treats), '0 treats today');
   assert.equal(emptyLine(byId.walk), '0 min today');
   assert.equal(emptyLine(byId.visitors), '0 people today');
-  assert.equal(emptyLine(byId.medication), '0 dose today');
+  assert.equal(emptyLine(byId.medication), '0 doses today');
 });
 
 test('rating scales say there is no rating yet and keep the range', () => {
