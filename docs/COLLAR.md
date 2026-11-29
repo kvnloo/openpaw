@@ -4,7 +4,7 @@ Three steps, about 15 minutes, no soldering, no software to install.
 
 > **Status:** the firmware compiles for both boards and its feature code passes host tests. It has **not yet been run on real hardware**. Expect rough edges until the first hardware receipts land. Treat everything it reports as movement measurements, not as a diagnosis or a reading of your dog's emotions.
 
-**Using Claude?** Open this repo in Claude Code and run `/build-collar`. It walks you through every step below and checks each one with you.
+**Using Claude?** [Open the guided build in Claude](https://claude.ai/code?prompt=%2Fbuild-collar&repositories=kvnloo%2Fopenpaw) (Claude Code in your browser, nothing to install; needs a Pro plan or higher and a free GitHub account, connected once; then press send). It runs `/build-collar`, which walks you through every step below and checks each one with you. In a terminal, run `/build-collar` from a clone of this repo instead.
 
 ## 1. Order the parts (about $50)
 
