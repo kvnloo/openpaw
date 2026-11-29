@@ -68,7 +68,9 @@
   .act { position:relative; min-height:86px; padding:12px 14px; border-radius:12px; border:1px solid var(--line2); background:var(--bg2); text-align:left; display:flex; flex-direction:column; justify-content:space-between; transition:transform .08s ease, background .15s, border-color .15s; touch-action:manipulation; user-select:none; }
   .act:active { transform:scale(.97); }
   .act b { font:600 21px/1.05 var(--serif); font-variation-settings:"opsz" 48; letter-spacing:-.01em; }
-  .act .micro { color:var(--dim); }
+  /* The icon sits in the top-right corner (right 12 + 22 px wide, minus the 14 px padding), so the
+     label keeps that column plus a 4 px gap and wraps before the icon (climb-r77). */
+  .act .micro { color:var(--dim); padding-right:24px; }
   .act svg { position:absolute; right:12px; top:12px; width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; opacity:.8; }
   .act.wide { grid-column:1 / -1; min-height:96px; }
   .act.trigger { background:var(--gold); color:var(--gold-ink); border-color:var(--gold); box-shadow:inset 0 1px 0 rgba(255,255,255,.35); }
@@ -194,6 +196,16 @@
     .phase { font-size:25px; }
     .timer { font-size:34px; }
   }
+  /* Action labels reserve the corner icon's column (below). On narrow phones that would add a
+     label line in the Reaction / Calm row, whose name already wraps: tighter tracking below 340 px
+     and a smaller icon below 310 px keep the pad height (climb-r77, measured 300-360 px). */
+  @media (max-width:339px) {
+    .act .micro { letter-spacing:.02em; }
+  }
+  @media (max-width:309px) {
+    .act svg { width:18px; height:18px; right:10px; top:10px; }
+    .act .micro { padding-right:18px; }
+  }
 
   /* Wide screens: marking controls stay in view on the left, panels fill the right column. */
   @media (min-width:1100px) {
@@ -250,11 +262,11 @@
 
   <section class="pad" aria-label="Mark what happened">
     <button class="act trigger wide" id="aTrigger" data-act="trigger">
-      <span class="micro">Starts an episode · asks distance</span><b>Trigger seen</b>
+      <span class="micro">Starts an episode&nbsp;· asks distance</span><b>Trigger seen</b>
       <svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
     </button>
     <button class="act reaction" id="aReaction" data-act="reaction">
-      <span class="micro">Bark · lunge</span><b>Reaction</b>
+      <span class="micro">Bark&nbsp;· lunge</span><b>Reaction</b>
       <svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
     </button>
     <button class="act calm" id="aCalm" data-act="calm">
