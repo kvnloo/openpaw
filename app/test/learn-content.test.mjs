@@ -106,6 +106,39 @@ test('growl card: footage of the step below a growl in paw handling, and letting
   assert.ok(c.examples.every((e) => /\d:\d\d/.test(e.label)), 'each label carries its timestamp');
 });
 
+test('turn card: cites the stranger-approach study and the calming-signals pilot, with their limits', () => {
+  const c = CARDS.find((x) => x.id === 'c-turn');
+  assert.deepEqual(c.evidence, ['pedretti2023-appeasement-function-of-displacement-behaviours-dogs-behavioural-displays', 'mariti2017-analysis-of-the-intraspecific-visual-communication-in-the-domestic']);
+  for (const s of [SRC.pedretti2023, SRC.mariti2017, SRC.aspca]) assert.ok(c.sources.includes(s), s);
+  // Pedretti 2023 (PMID 36662320): 53 dogs on lead, two unfamiliar people approached once each, one bent
+  // forward and staring, one upright with a soft look then gaze averted; 26/53 barked and lunged at the
+  // first, 11/53 at the second; head turning went with NOT barking/lunging in the threatening approach.
+  assert.match(c.explain, /53 dogs/);
+  assert.match(c.explain, /bent forward|lean(ing|ed)? (forward|over)/i);
+  assert.match(c.explain, /26 of 53/);
+  assert.match(c.explain, /11 of 53/);
+  assert.match(c.explain, /head turn/i);
+  assert.match(c.explain, /once|one (day|visit)/i, 'each dog met each approach once');
+  // Mariti 2017: 24 dogs, dog-dog, off lead; 58 of 73 de-escalated after a signal; a pilot.
+  assert.match(c.explain, /24 dogs/);
+  assert.match(c.explain, /58 of 73/);
+  assert.match(c.explain, /pilot/i);
+  assert.match(c.explain, /other dogs|dog.to.dog|between dogs/i, 'the pilot was dog-dog, not dog-person');
+  assert.match(c.explain, /stand up|straighten|upright/i, 'what to ask the stranger, from the neutral approach');
+  assert.doesNotMatch(c.explain, /proven|always|guarantee|cure|stress score|dominan|is (scared|afraid|anxious|in pain)|calming signal proves/i);
+});
+
+test('turn card: footage of a new person standing side-on and not looking while a fearful dog sniffs nearby', () => {
+  const c = CARDS.find((x) => x.id === 'c-turn');
+  assert.ok(Array.isArray(c.examples) && c.examples.length >= 1, 'video example');
+  // Upstate Canine Academy, "How to introduce fearful dog to new people?": 5:17-5:23 the trainer holds the lead,
+  // stands side-on, does not look at the muzzled dog, who sniffs the floor a step from his feet; burned-in caption
+  // "avoid eye contact, and give the dog space". Edited footage (several camera angles).
+  for (const e of c.examples) assert.match(e.url, /^https:\/\/www\.youtube\.com\/watch\?v=TIKgs2WbF8A&t=\d+s$/, e.url);
+  assert.ok(c.examples.some((e) => /side-on|sideways/i.test(e.label) && /not look|no eye contact|looks? away/i.test(e.label)), 'the stranger posture the card asks for');
+  assert.ok(c.examples.every((e) => /\d:\d\d/.test(e.label) && /edited/i.test(e.label)), 'timestamp and edited-footage note');
+});
+
 test('food card: cites the evidence base, names where the food-refusal sign comes from and its limits', () => {
   const c = CARDS.find((x) => x.id === 'c-food');
   assert.deepEqual(c.evidence, ['shnookal2025-exploring-trainer-insights-and-understanding-of-on-lead', 'avsab2021-position-statement-on-humane-dog-training']);
