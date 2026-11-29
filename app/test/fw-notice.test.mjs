@@ -15,7 +15,7 @@ test('older firmware gets a notice naming both versions and the T1000-E file', (
   const n = firmwareNotice('0.4.0', 't1000-e');
   assert.ok(n, 'a notice for 0.4.0');
   assert.equal(n.file, 'openpaw-collar-t1000-e.uf2');
-  assert.equal(n.href, FIRMWARE_RELEASE_URL);
+  assert.equal(n.page, FIRMWARE_RELEASE_URL);
   assert.match(n.text, /0\.4\.0/);
   assert.match(n.text, new RegExp(LATEST_FIRMWARE.replace(/\./g, '\\.')));
 });
