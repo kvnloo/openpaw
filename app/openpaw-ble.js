@@ -302,6 +302,46 @@ export function recordToEvents(rec, { dogId, deviceId, clock, epochS = 5, origin
   return ev;
 }
 
+// RR records from the collar's log (version 3) -> physiology.rr_intervals events.
+// dated = dateBacklog's dated list: a record takes the time of the epoch whose seq it carries
+// (the epoch open at its first beat); without one it is returned in `undated` (a later
+// download of that epoch can date it). The id is built from the beats themselves, so the
+// same record downloaded again overwrites its stored event wherever the download began.
+export function rrToEvents(rrRecs, { dogId, deviceId, dated, firmwareVersion = null }) {
+  const timeOf = new Map(dated.map((d) => [d.rec.seq, d.timestamp]));
+  const events = [];
+  const undated = [];
+  for (const r of rrRecs) {
+    const ts = timeOf.get(r.seq);
+    if (ts === undefined) { undated.push(r); continue; }
+    events.push({
+      schema_version: '0.1',
+      event_id: `${deviceId}:${r.seq}:rr:${r.brk ? 'b' : ''}${r.rr_1024.map((x) => x.toString(16)).join('.')}`,
+      dog_id: dogId,
+      timestamp: ts,
+      episode_id: null,
+      event_type: 'measurement',
+      provenance: {
+        origin: 'sensor',
+        source_id: deviceId,
+        algorithm_version: ALGORITHM_VERSION,
+        confidence: null,
+        device_seq: r.seq,
+        ...(firmwareVersion ? { firmware_version: firmwareVersion } : {}),
+      },
+      payload: {
+        metric: 'physiology.rr_intervals',
+        value: r.rr_ms,
+        unit: 'ms',
+        window_s: Math.round(r.rr_ms.reduce((s, x) => s + x, 0)) / 1000,
+        method: 'beat-to-beat RR from a chest strap, logged by the collar (record version 3)',
+        series_break: r.brk,
+      },
+    });
+  }
+  return { events, undated };
+}
+
 export function heartRateToEvents(hr, { dogId, deviceId, timestamp, seq }) {
   const ev = [{
     schema_version: '0.1',
