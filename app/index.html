@@ -296,7 +296,7 @@
 import { UUIDS, decodeRecord, decodeChunk, decodeStatus, encodeDumpFrom, CMD_FIND_ME, parseHeartRate,
          CMD_STRAP_PAIR, CMD_STRAP_FORGET, collarHr, strapStatus,
          recordToEvents, heartRateToEvents, makeClock, toJsonl, decodeDisString, deviceLabel, syncFrom,
-         encodeSetTime, PROTO_TIME_ANCHOR, dateBacklog, advanceCursor, rememberAnchors } from './openpaw-ble.js';
+         encodeSetTime, PROTO_TIME_ANCHOR, dateBacklog, advanceCursor, rememberAnchors, rrToEvents } from './openpaw-ble.js';
 
 const $ = (id) => document.getElementById(id);
 const logEl = $('log');
@@ -425,6 +425,10 @@ async function finishAnchoredSync(p) {
   const { dated, undated } = dateBacklog({ records: p.records, anchors: [...anchors, collar.liveAnchor], cursor: p.cursor });
   pendingSync = null;
   if (dated.length) await ingest(dated.map((d) => d.rec), 'sensor', new Map(dated.map((d) => [d.rec.seq, d])));
+  // chest-strap RR records take the time of their epoch; an epoch not logged yet dates them next sync
+  const beats = rrToEvents(p.rr, { dogId: dogId(), deviceId: collar.name, dated, firmwareVersion: collar.firmware || null });
+  if (beats.events.length) { await putEvents(beats.events); log(`${beats.events.length} RR records from the strap stored`); }
+  if (beats.undated.length) log(`${beats.undated.length} RR records have no dated epoch yet and were skipped`);
   await moveCursor([...p.live, ...undated.map((r) => ({ seq: r.seq, uptime_s: r.uptime_s, boot_seq: null }))]);
   if (undated.length) log(`${undated.length} epochs were recorded while no phone had set the collar's clock; they cannot be dated and were skipped`);
   return dated.length;
@@ -469,8 +473,8 @@ $('btnConnect').onclick = async () => {
     });
     await chr.live.startNotifications();
     chr.log.addEventListener('characteristicvaluechanged', async (e) => {
-      const { records, anchors, done } = decodeChunk(e.target.value);
-      if (collar.anchored && pendingSync) { pendingSync.records.push(...records); pendingSync.anchors.push(...anchors); }
+      const { records, anchors, rr, done } = decodeChunk(e.target.value);
+      if (collar.anchored && pendingSync) { pendingSync.records.push(...records); pendingSync.anchors.push(...anchors); pendingSync.rr.push(...rr); }
       else if (records.length) await ingest(records);
       if (pendingSync) { pendingSync.n += records.length; $('state').textContent = `Downloading backlog... ${pendingSync.n} epochs`; }
       if (done && pendingSync) {
@@ -499,7 +503,7 @@ $('btnSync').onclick = async () => {
     const cursor = (await getMeta(cursorKey())) || null;
     // fresh status: next_seq has moved on since connect, and the stale-cursor check needs it
     from = syncFrom(cursor ? cursor.seq : null, decodeStatus(await collar.chr.status.readValue()));
-    pendingSync = { n: 0, records: [], anchors: [], live: [], cursor: from === 0 ? null : cursor };
+    pendingSync = { n: 0, records: [], anchors: [], rr: [], live: [], cursor: from === 0 ? null : cursor };
   } else {
     from = syncFrom(await getMeta(`lastSeq:${collar.name}:${collar.bootKey}`), { boot_seq: collar.bootSeq });
     pendingSync = { n: 0 };
