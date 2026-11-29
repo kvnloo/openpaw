@@ -197,6 +197,13 @@ export function deviceLabel({ model, firmware, board }) {
 export const LATEST_FIRMWARE = '0.5.0';
 export const FIRMWARE_RELEASE_URL = `https://github.com/kvnloo/openpaw/releases/tag/collar-v${LATEST_FIRMWARE}`;
 
+// Direct link to a board's .uf2 in the newest release (the release page also lists -dfu.zip and
+// checksum files, which don't work with drag and drop), or null for a board we don't build.
+export function firmwareFileUrl(board) {
+  if (!Object.values(BOARDS).includes(board)) return null;
+  return `https://github.com/kvnloo/openpaw/releases/download/collar-v${LATEST_FIRMWARE}/openpaw-collar-${board}.uf2`;
+}
+
 function semver(v) {
   const m = /^(\d+)\.(\d+)\.(\d+)/.exec(String(v || '').trim());
   return m ? m.slice(1).map(Number) : null;
@@ -209,8 +216,8 @@ export function firmwareNotice(firmware, board) {
   const older = have[0] - want[0] || have[1] - want[1] || have[2] - want[2];
   if (older >= 0) return null;
   const file = Object.values(BOARDS).includes(board) ? `openpaw-collar-${board}.uf2` : null;
-  const get = file ? `download ${file} from the release page and drag it onto the collar in update mode` : 'download the file for your board from the release page and drag it onto the collar in update mode';
-  return { file, href: FIRMWARE_RELEASE_URL, text: `This collar runs firmware ${have.join('.')}; ${LATEST_FIRMWARE} is the newest. To update, ${get} (guide step 2). Your stored data stays in this browser.` };
+  const get = file ? `download ${file} and drag it onto the collar in update mode` : 'download the file for your board from the release page and drag it onto the collar in update mode';
+  return { file, href: firmwareFileUrl(board) || FIRMWARE_RELEASE_URL, page: FIRMWARE_RELEASE_URL, text: `This collar runs firmware ${have.join('.')}; ${LATEST_FIRMWARE} is the newest. To update, ${get} (guide step 2). Your stored data stays in this browser.` };
 }
 
 export function encodeDumpFrom(fromSeq) {

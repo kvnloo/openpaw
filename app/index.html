@@ -442,11 +442,12 @@ function showFwNotice(n) {
   p.hidden = !n;
   if (!n) { p.textContent = ''; return; }
   const a = document.createElement('a');
-  a.href = n.href; a.textContent = 'Open the release page'; a.rel = 'noopener'; a.target = '_blank';
-  // the file name stays on one line (it would otherwise break at a hyphen)
+  a.href = n.file ? n.page : n.href; a.textContent = n.file ? 'Release page' : 'Open the release page'; a.rel = 'noopener'; a.target = '_blank';
+  // the file name is the download link and stays on one line (it would otherwise break at a hyphen)
   const [pre, post] = n.file ? n.text.split(n.file) : [n.text, ''];
-  const name = document.createElement('span');
+  const name = document.createElement('a');
   name.className = 'fwfile'; name.style.whiteSpace = 'nowrap'; name.textContent = n.file || '';
+  if (n.file) { name.href = n.href; name.setAttribute('download', n.file); }
   p.replaceChildren(pre, ...(n.file ? [name, post] : []), ' ', a);
 }
 

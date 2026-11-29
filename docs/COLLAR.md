@@ -23,8 +23,10 @@ Three steps, about 15 minutes, no soldering, no software to install.
 ## 2. Put the OpenPaw firmware on it (drag and drop)
 
 1. Download the `.uf2` file for your board from the [collar-v0.5.0 release](https://github.com/kvnloo/openpaw/releases/tag/collar-v0.5.0) (all collar releases are [listed here](https://github.com/kvnloo/openpaw/releases?q=collar)):
-   - Kit A: `openpaw-collar-t1000-e.uf2`
-   - Kit B: `openpaw-collar-xiao-nrf52840-sense.uf2`
+   - Kit A: [`openpaw-collar-t1000-e.uf2`](https://github.com/kvnloo/openpaw/releases/download/collar-v0.5.0/openpaw-collar-t1000-e.uf2)
+   - Kit B: [`openpaw-collar-xiao-nrf52840-sense.uf2`](https://github.com/kvnloo/openpaw/releases/download/collar-v0.5.0/openpaw-collar-xiao-nrf52840-sense.uf2)
+
+   Tapping the name downloads the file. On the release page, ignore the `-dfu.zip` and `SHA256SUMS` files: you only need the `.uf2`.
 2. Put the board into "update mode":
    - **T1000-E:** hold the button and quickly connect the magnetic charging cable to your computer twice. The green LED goes solid ([Seeed instructions](https://wiki.seeedstudio.com/sensecap_t1000_e_meshcore)).
    - **XIAO:** connect USB-C and double-tap the tiny reset button.
