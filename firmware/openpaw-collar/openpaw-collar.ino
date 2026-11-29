@@ -1,4 +1,4 @@
-// OpenPaw reference collar firmware v0.4.0
+// OpenPaw reference collar firmware v0.5.0
 //
 // Boards (Arduino core "Seeed nRF52 Boards", Seeeduino:nrf52):
 //   - Seeed XIAO nRF52840 Sense  (FQBN Seeeduino:nrf52:xiaonRF52840Sense)  IMU LSM6DS3TR-C
@@ -21,7 +21,7 @@
 //                  come back in dumps between the epochs (proto >= 2)
 //                | 0x30 pair a chest strap: scan 30 s for any Heart Rate (0x180D) strap, e.g. a Polar H10,
 //                  connect, and log its bpm in each epoch's hr_bpm | 0x31 forget the strap
-//                  (openpaw_strap_* in openpaw_core.h; firmware after 0.4.0)
+//                  (openpaw_strap_* in openpaw_core.h; firmware 0.5.0 and later)
 //   0005 status  read/notify 20 B: proto u8, board u8, epoch_s u16, next_seq u32, uptime_s u32, stored u32,
 //                boot_seq u32 (first seq of this boot; seq continues across reboots when the flash log is used)
 // plus the standard Battery Service (0x180F) and Device Information (0x180A).
@@ -34,7 +34,7 @@
 #include "openpaw_flog.h"
 #include "openpaw_iflash.h"
 
-#define OPENPAW_FW_VERSION "0.4.0"
+#define OPENPAW_FW_VERSION "0.5.0"
 #define OPENPAW_PROTO 2  // 2: set-time (0x20) + time anchors in the log
 #define SAMPLE_HZ 50
 #define RING_RECORDS 4096  // RAM fallback when no external flash answers: 80 KB = 5.7 h at 5 s epochs
