@@ -23,7 +23,8 @@ function fmt(ts, timeZone, withYear) {
 // movement: optional deriveMovement(events) list (app/episode-movement.js), the same input Field's
 // Consultant lens gets, so the printed page carries the same "Collar movement" row.
 // stoodUp: optional stoodUpFrom(events) list (app/stood-up.js), [] when the owner hid it in Field.
-export function reportHtml(eps, { generatedAt = new Date().toISOString(), timeZone, movement = [], stoodUp = [] } = {}) {
+// refusals: optional events; their "Won't walk on" marks add the same Vet row Field's Vet lens shows.
+export function reportHtml(eps, { generatedAt = new Date().toISOString(), timeZone, movement = [], stoodUp = [], refusals = null } = {}) {
   const made = fmt(generatedAt, timeZone, true).date;
   const head = '<header><div class="micro">OpenPaw episode report</div>';
   if (!eps.length) {
@@ -49,7 +50,7 @@ export function reportHtml(eps, { generatedAt = new Date().toISOString(), timeZo
   return `${head}<h1>Latest episode · ${esc(at.date)}, ${esc(at.time)}${last.end ? '' : ' · open'}</h1></header>
 <section><h2>Owner view</h2>${dl(ownerRows(last, prev))}</section>
 <section><h2>Consultant view</h2>${dl(consult)}</section>
-<section><h2>Vet view · 7 days</h2>${dl(vetRows(eps))}</section>
+<section><h2>Vet view · 7 days</h2>${dl(vetRows(eps, refusals))}</section>
 <section><h2>Episodes, 7 days</h2><table><thead><tr><th>Started</th><th>Trigger</th><th>Reaction after</th><th>To Calm again</th></tr></thead><tbody>${rows}</tbody></table></section>
 <footer>Owner-marked observations from OpenPaw Field, not a diagnosis. Based on ${events} owner-marked events (event ids are in the JSONL export on the collar page). Times are from the first mark of each episode. Generated ${esc(made)}.${collar}${esc(stood)}</footer>`;
 }
